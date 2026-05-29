@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:models="clr-namespace:HomeDeck.Shared.Models;assembly=HomeDeck.Shared"
+             x:Class="HomeDeck.Host.Controls.Tiles.ToggleTile"
+             x:DataType="models:DeckButton">
+
+    <Border Style="{StaticResource TileBase}"
+            BackgroundColor="{Binding Color, Converter={StaticResource TileBackgroundConverter}}"
+            HeightRequest="110" WidthRequest="110">
+        <Grid RowDefinitions="Auto,*,Auto" Padding="10">
+            <HorizontalStackLayout Grid.Row="0" Spacing="0">
+                <Label Text="{Binding Icon}" FontSize="18" TextColor="{StaticResource TextDim}" />
+                <Border Style="{StaticResource Pill}" HorizontalOptions="EndAndExpand" Padding="8,2" HeightRequest="18">
+                    <Label Text="{Binding State, Converter={StaticResource BoolToStateLabel}}" FontFamily="GeistMono" FontSize="9" TextColor="{StaticResource TextFaint}" />
+                </Border>
+            </HorizontalStackLayout>
+            <Label Grid.Row="1" Text="{Binding Title}" FontSize="12" FontAttributes="Bold" VerticalOptions="End"
+                   TextColor="{Binding Color, Converter={StaticResource TileForegroundConverter}}" />
+        </Grid>
+    </Border>
+</ContentView>

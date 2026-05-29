@@ -1,0 +1,14 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/HomeDeck.Actions.BuiltIn/HomeDeck.Actions.BuiltIn.csproj" />
+    <Project Path="src/HomeDeck.Client/HomeDeck.Client.csproj" />
+    <Project Path="src/HomeDeck.Core/HomeDeck.Core.csproj" />
+    <Project Path="src/HomeDeck.Host/HomeDeck.Host.csproj" />
+    <Project Path="src/HomeDeck.Platform.Windows/HomeDeck.Platform.Windows.csproj" />
+    <Project Path="src/HomeDeck.Server/HomeDeck.Server.csproj" />
+    <Project Path="src/HomeDeck.Shared/HomeDeck.Shared.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/HomeDeck.Core.Tests/HomeDeck.Core.Tests.csproj" />
+  </Folder>
+</Solution>

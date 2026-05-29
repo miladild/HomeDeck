@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:HomeDeck.Client.ViewModels"
+             xmlns:models="clr-namespace:HomeDeck.Shared.Models;assembly=HomeDeck.Shared"
+             x:DataType="vm:DeckViewModel"
+             x:Name="PageRoot"
+             x:Class="HomeDeck.Client.MobileDeckPage"
+             BackgroundColor="#0C0C0E"
+             Title="HomeDeck Deck">
+
+    <Grid RowDefinitions="Auto,*,Auto" Padding="14" RowSpacing="12">
+
+        <!-- Top Bar -->
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Padding="0,6">
+            <VerticalStackLayout Spacing="2">
+                <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
+                    <Ellipse WidthRequest="6" HeightRequest="6" Fill="#6CCF8E" VerticalOptions="Center" />
+                    <Label Text="HomeDeck Client" FontSize="11" FontAttributes="Bold" TextColor="#ECECEF" />
+                </HorizontalStackLayout>
+                <Label Text="{Binding ServerUrl}" FontFamily="GeistMono" FontSize="9" TextColor="#5E5E66" />
+            </VerticalStackLayout>
+            <Button Grid.Column="1" Text="Disconnect" FontSize="11" HeightRequest="30" Padding="10,0" Clicked="OnDisconnectClicked" BackgroundColor="#141417" BorderColor="#2A2A30" BorderWidth="1" CornerRadius="6" TextColor="#ececef" />
+        </Grid>
+
+        <!-- Deck buttons list -->
+        <CollectionView Grid.Row="1"
+                        ItemsSource="{Binding Buttons}"
+                        SelectionMode="None">
+            <CollectionView.ItemsLayout>
+                <GridItemsLayout Orientation="Vertical"
+                                 Span="{Binding DisplayColumns}"
+                                 HorizontalItemSpacing="10"
+                                 VerticalItemSpacing="10" />
+            </CollectionView.ItemsLayout>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="models:DeckButton">
+                    <Border Stroke="#1A1A1F"
+                            StrokeThickness="1"
+                            BackgroundColor="{Binding Color, FallbackValue='#141417', TargetNullValue='#141417'}"
+                            HeightRequest="100" WidthRequest="100">
+                        <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnButtonTapped" />
+                        </Border.GestureRecognizers>
+                        <Grid>
+                            <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="6" Padding="6">
+                                <Label Text="{Binding Icon}" FontSize="20" HorizontalOptions="Center" TextColor="#ECECEF" />
+                                <Label Text="{Binding Title}" FontSize="11" FontAttributes="Bold" HorizontalOptions="Center" HorizontalTextAlignment="Center" TextColor="#ECECEF" LineBreakMode="TailTruncation" MaxLines="1" />
+                            </VerticalStackLayout>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <!-- Bottom Switcher Dock Placeholder -->
+        <Border Grid.Row="2" BackgroundColor="#111113" Stroke="#1A1A1F" StrokeThickness="1" Padding="10" HeightRequest="52">
+            <Border.StrokeShape><RoundRectangle CornerRadius="26" /></Border.StrokeShape>
+            <Grid ColumnDefinitions="*,*,*,*">
+                <Button Grid.Column="0" Text="Deck" TextColor="#A07CFF" FontSize="11" BackgroundColor="Transparent" Padding="0" />
+                <Button Grid.Column="1" Text="Pages" TextColor="#ECECEF" FontSize="11" BackgroundColor="Transparent" Padding="0" />
+                <Button Grid.Column="2" Text="Hosts" TextColor="#ECECEF" FontSize="11" BackgroundColor="Transparent" Padding="0" />
+                <Button Grid.Column="3" Text="More" TextColor="#ECECEF" FontSize="11" BackgroundColor="Transparent" Padding="0" />
+            </Grid>
+        </Border>
+    </Grid>
+
+</ContentPage>

@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+    TileInspector — Step 6 of handoff.
+    Right 320px column. Only visible while Editing.
+    Bound to SelectedButton (DeckButton). Empty state when null.
+
+    Drop into HomeDeck.Host/Controls/TileInspector.xaml
+-->
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:HomeDeck.Host.Controls"
+             x:Class="HomeDeck.Host.Controls.TileInspector"
+             x:Name="Root"
+             WidthRequest="320">
+
+    <Border BackgroundColor="{StaticResource Surface}"
+            Stroke="{StaticResource BorderSubtle}"
+            StrokeThickness="1,0,0,0">
+
+        <!--
+            Empty state vs filled state — swap by binding IsVisible to
+            (SelectedButton == null) and its inverse. A boolean inverter
+            converter handles the other.
+        -->
+        <Grid>
+
+            <!-- ============ EMPTY STATE ============ -->
+            <VerticalStackLayout IsVisible="{Binding HasNoSelection, Source={x:Reference Root}}"
+                                 VerticalOptions="Center"
+                                 HorizontalOptions="Center"
+                                 Spacing="14"
+                                 Padding="24">
+                <Border WidthRequest="56" HeightRequest="56"
+                        BackgroundColor="{StaticResource Surface2}"
+                        Stroke="{StaticResource BorderSubtle}" StrokeThickness="1">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="14" />
+                    </Border.StrokeShape>
+                    <Label Text="▦" FontSize="22"
+                           TextColor="{StaticResource TextFaint}"
+                           HorizontalOptions="Center" VerticalOptions="Center" />
+                </Border>
+                <Label Text="Nothing selected" FontSize="13" FontAttributes="Bold"
+                       TextColor="{StaticResource TextDim}"
+                       HorizontalOptions="Center" />
+                <Label Text="Click a tile to edit it, or press ⌘N to add one."
+                       FontSize="11"
+                       TextColor="{StaticResource TextFaint}"
+                       HorizontalOptions="Center"
+                       HorizontalTextAlignment="Center"
+                       MaximumWidthRequest="200" />
+            </VerticalStackLayout>
+
+            <!-- ============ FILLED STATE ============ -->
+            <Grid RowDefinitions="Auto,*"
+                  IsVisible="{Binding HasSelection, Source={x:Reference Root}}">
+
+                <!-- header -->
+                <Grid Grid.Row="0"
+                      ColumnDefinitions="*,Auto,Auto,Auto"
+                      Padding="16,12,12,12"
+                      ColumnSpacing="4">
+                    <VerticalStackLayout Grid.Column="0" Spacing="1">
+                        <Label Text="{Binding SelectedButton.Kind, Source={x:Reference Root},
+                                              Converter={StaticResource KindToEyebrowConverter}}"
+                               Style="{StaticResource EyebrowLabel}" />
+                        <Label Text="{Binding SelectedButton.Title, Source={x:Reference Root},
+                                              TargetNullValue='Untitled'}"
+                               FontSize="13" FontAttributes="Bold"
+                               LineBreakMode="TailTruncation" MaxLines="1" />
+                    </VerticalStackLayout>
+                    <Button Grid.Column="1" Style="{StaticResource GhostButton}"
+                            Text="⎘" Clicked="OnDuplicateClicked" />
+                    <Button Grid.Column="2" Style="{StaticResource GhostButton}"
+                            Text="🗑" TextColor="{StaticResource Danger}"
+                            Clicked="OnDeleteClicked" />
+                    <Button Grid.Column="3" Style="{StaticResource GhostButton}"
+                            Text="✕" Clicked="OnCloseClicked" />
+                </Grid>
+
+                <ScrollView Grid.Row="1">
+                    <VerticalStackLayout Padding="16,8,16,16" Spacing="16">
+
+                        <!-- preview -->
+                        <Border BackgroundColor="{StaticResource Surface2}"
+                                StrokeThickness="0" Padding="16">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="12" />
+                            </Border.StrokeShape>
+                            <controls:DeckTile BindingContext="{Binding SelectedButton, Source={x:Reference Root}}"
+                                               HorizontalOptions="Center" />
+                        </Border>
+
+                        <!-- Title field -->
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="TITLE" Style="{StaticResource EyebrowLabel}" />
+                            <Entry Style="{StaticResource HdEntry}"
+                                   Text="{Binding SelectedButton.Title, Source={x:Reference Root}}" />
+                        </VerticalStackLayout>
+
+                        <!-- Icon picker (8x3 grid) -->
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="ICON" Style="{StaticResource EyebrowLabel}" />
+                            <!-- Implement IconPicker as a separate ContentView; placeholder here -->
+                            <controls:IconPicker SelectedIcon="{Binding SelectedButton.Icon,
+                                                                       Source={x:Reference Root},
+                                                                       Mode=TwoWay}" />
+                        </VerticalStackLayout>
+
+                        <!-- Color swatches -->
+                        <VerticalStackLayout Spacing="6">
+                            <Label Text="TILE COLOR" Style="{StaticResource EyebrowLabel}" />
+                            <controls:ColorPicker SelectedColor="{Binding SelectedButton.Color,
+                                                                          Source={x:Reference Root},
+                                                                          Mode=TwoWay}" />
+                        </VerticalStackLayout>
+
+                        <!-- Action -->
+                        <VerticalStackLayout Spacing="6">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <Label Text="ACTION" Style="{StaticResource EyebrowLabel}" />
+                                <Label Grid.Column="1" Text="What runs when you press it"
+                                       FontSize="10" TextColor="{StaticResource TextFaint}"
+                                       FontAttributes="Italic" />
+                            </Grid>
+                            <controls:ActionRow Action="{Binding SelectedButton.Action,
+                                                                 Source={x:Reference Root}}"
+                                                Tapped="OnActionRowTapped" />
+                        </VerticalStackLayout>
+
+                        <!-- Behavior switches -->
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="BEHAVIOR" Style="{StaticResource EyebrowLabel}" />
+                            <controls:SwitchRow Label="Long-press to repeat" />
+                            <controls:SwitchRow Label="Confirm before running"
+                                                IsToggled="{Binding SelectedButton.ConfirmBeforeRun,
+                                                                    Source={x:Reference Root}}" />
+                            <controls:SwitchRow Label="Show on mobile only" />
+                        </VerticalStackLayout>
+
+                    </VerticalStackLayout>
+                </ScrollView>
+            </Grid>
+        </Grid>
+    </Border>
+</ContentView>

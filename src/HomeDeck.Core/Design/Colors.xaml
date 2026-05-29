@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+    HomeDeck — color tokens
+    Step 1 of handoff. Merge into App.xaml.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+
+    <!-- surfaces -->
+    <Color x:Key="BgPrimary">#0C0C0E</Color>
+    <Color x:Key="Surface">#141417</Color>
+    <Color x:Key="Surface2">#1B1B1F</Color>
+    <Color x:Key="Surface3">#232328</Color>
+
+    <!-- borders -->
+    <Color x:Key="BorderSubtle">#1A1A1F</Color>
+    <Color x:Key="BorderStrong">#2A2A30</Color>
+
+    <!-- text -->
+    <Color x:Key="TextPrimary">#ECECEF</Color>
+    <Color x:Key="TextDim">#9A9AA3</Color>
+    <Color x:Key="TextFaint">#5E5E66</Color>
+
+    <!-- brand + state -->
+    <Color x:Key="Accent">#A07CFF</Color>
+    <Color x:Key="AccentSoft">#251F3D</Color>
+    <Color x:Key="AccentRing">#6B4FE6</Color>
+    <Color x:Key="Success">#6CCF8E</Color>
+    <Color x:Key="Warning">#E0B36E</Color>
+    <Color x:Key="Danger">#E57360</Color>
+
+    <!-- semantic gradients used by brand mark / media tile artwork -->
+    <LinearGradientBrush x:Key="BrandGradient" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="{StaticResource Accent}" Offset="0" />
+        <GradientStop Color="#5849A8" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="MediaArtworkGradient" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#A05CCF" Offset="0" />
+        <GradientStop Color="#3D4FA8" Offset="1" />
+    </LinearGradientBrush>
+
+</ResourceDictionary>

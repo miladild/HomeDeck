@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Shell
+    x:Class="HomeDeck.Client.AppShell"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:local="clr-namespace:HomeDeck.Client"
+    Title="HomeDeck">
+
+    <ShellContent
+        Title="Connect"
+        ContentTemplate="{DataTemplate local:ConnectPage}"
+        Route="ConnectPage" />
+
+    <ShellContent
+        Title="Deck"
+        ContentTemplate="{DataTemplate local:MobileDeckPage}"
+        Route="MobileDeckPage" />
+
+</Shell>

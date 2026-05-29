@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="HomeDeck.Host.Controls.HostTopBar"
+             x:Name="Root"
+             HeightRequest="48">
+
+    <Border BackgroundColor="{StaticResource Surface}"
+            Stroke="{StaticResource BorderSubtle}"
+            StrokeThickness="0,0,0,1">
+        <Grid ColumnDefinitions="220,*,Auto" Padding="12,0" ColumnSpacing="12">
+
+            <!-- ============ BRAND ============ -->
+            <HorizontalStackLayout Grid.Column="0" Spacing="10" VerticalOptions="Center">
+                <Border WidthRequest="24" HeightRequest="24" Background="{StaticResource BrandGradient}" StrokeThickness="0">
+                    <Border.StrokeShape><RoundRectangle CornerRadius="6" /></Border.StrokeShape>
+                    <Label Text="◇" FontSize="12" TextColor="White" HorizontalOptions="Center" VerticalOptions="Center" />
+                </Border>
+                <Label Text="HomeDeck" FontSize="13" FontAttributes="Bold" VerticalOptions="Center" />
+                <Border Style="{StaticResource Pill}" Padding="7,2" HeightRequest="20">
+                    <Label Text="host" FontSize="10" TextColor="{StaticResource TextDim}" />
+                </Border>
+            </HorizontalStackLayout>
+
+            <!-- ============ SEARCH ============ -->
+            <Button Grid.Column="1"
+                    BackgroundColor="{StaticResource Surface2}"
+                    BorderColor="{StaticResource BorderSubtle}"
+                    BorderWidth="1"
+                    CornerRadius="8"
+                    HeightRequest="30"
+                    MaximumWidthRequest="480"
+                    HorizontalOptions="Center"
+                    Padding="10,0"
+                    Text="🔍   Search actions, pages, plug-ins…    ⌘K"
+                    TextColor="{StaticResource TextFaint}"
+                    FontSize="12" />
+
+            <!-- ============ RIGHT CLUSTER ============ -->
+            <HorizontalStackLayout Grid.Column="2" Spacing="6" VerticalOptions="Center">
+                <!-- Connection pill -->
+                <Border Style="{StaticResource Pill}" Padding="10,4">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnConnectionPillTapped" />
+                    </Border.GestureRecognizers>
+                    <HorizontalStackLayout Spacing="6">
+                        <Ellipse WidthRequest="7" HeightRequest="7" Fill="{StaticResource Success}" />
+                        <Label Text="{Binding ConnectedCount, Source={x:Reference Root}}" FontSize="11" />
+                        <Label Text="connected" FontSize="11" TextColor="{StaticResource TextDim}" />
+                        <Label Text="▾" FontSize="9" TextColor="{StaticResource TextFaint}" VerticalOptions="Center" />
+                    </HorizontalStackLayout>
+                </Border>
+
+                <!-- Edit toggle -->
+                <Button x:Name="EditBtn" Style="{StaticResource SecondaryButton}" Text="✎ Edit" Clicked="OnEditToggleClicked" />
+
+                <!-- Settings -->
+                <Button Style="{StaticResource GhostButton}" Text="⚙" FontSize="15" />
+            </HorizontalStackLayout>
+
+        </Grid>
+    </Border>
+</ContentView>

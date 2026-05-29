@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--
+    ActionTileTemplate — Step 3 reference.
+    The simplest tile. Icon centered + label below.
+    If DeckButton.Color is set, fill with that color and use white text;
+    otherwise use Surface2 with TextPrimary.
+
+    Use this as the pattern for the other six TileKind templates.
+    Drop into HomeDeck.Host/Controls/Tiles/ActionTileTemplate.xaml
+-->
+<DataTemplate xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+              xmlns:models="clr-namespace:HomeDeck.Shared.Models;assembly=HomeDeck.Shared"
+              x:Class="HomeDeck.Host.Controls.Tiles.ActionTileTemplate"
+              x:DataType="models:DeckButton">
+
+    <!--
+        Outer border styled by TileBase (visual states for hover/selected
+        come for free from that style; see Styles.xaml).
+        Background is bound to Color via a TileBackgroundConverter that
+        returns Color when set, else Surface2.
+    -->
+    <Border Style="{StaticResource TileBase}"
+            BackgroundColor="{Binding Color,
+                                      Converter={StaticResource TileBackgroundConverter}}"
+            HeightRequest="110"
+            WidthRequest="110">
+
+        <Grid>
+            <VerticalStackLayout VerticalOptions="Center"
+                                 HorizontalOptions="Center"
+                                 Spacing="7"
+                                 Padding="8">
+                <!--
+                    Icon comes from DeckButton.Icon (string name).
+                    Use IconToImageSource converter to resolve to a
+                    FontImageSource from your glyph font (Phosphor/Lucide).
+                -->
+                <Image Source="{Binding Icon, Converter={StaticResource IconToImageSource}}"
+                       HeightRequest="22"
+                       WidthRequest="22" />
+
+                <Label Text="{Binding Title}"
+                       FontSize="12"
+                       FontAttributes="Bold"
+                       LineBreakMode="TailTruncation"
+                       MaxLines="1"
+                       HorizontalOptions="Center"
+                       HorizontalTextAlignment="Center"
+                       TextColor="{Binding Color,
+                                          Converter={StaticResource TileForegroundConverter}}" />
+            </VerticalStackLayout>
+
+            <!-- Optional badge, top-right -->
+            <Border IsVisible="{Binding Badge,
+                                        Converter={StaticResource NotNullOrEmptyConverter}}"
+                    HorizontalOptions="End"
+                    VerticalOptions="Start"
+                    Margin="6"
+                    Padding="5,2"
+                    BackgroundColor="#66000000"
+                    StrokeThickness="0">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="4" />
+                </Border.StrokeShape>
+                <Label Text="{Binding Badge}"
+                       FontFamily="GeistMono"
+                       FontSize="9"
+                       FontAttributes="Bold"
+                       TextColor="White" />
+            </Border>
+        </Grid>
+    </Border>
+</DataTemplate>

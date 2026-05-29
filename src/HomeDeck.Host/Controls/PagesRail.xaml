@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:models="clr-namespace:HomeDeck.Shared.Models;assembly=HomeDeck.Shared"
+             x:Class="HomeDeck.Host.Controls.PagesRail"
+             x:Name="Root"
+             WidthRequest="220">
+
+    <Border BackgroundColor="{StaticResource Surface}"
+            Stroke="{StaticResource BorderSubtle}"
+            StrokeThickness="0,0,1,0">
+        <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12" Padding="10,14">
+
+            <!-- ============ PROFILE SWITCHER ============ -->
+            <Border Grid.Row="0" BackgroundColor="{StaticResource Surface2}" Stroke="{StaticResource BorderSubtle}" StrokeThickness="1" Padding="10,8">
+                <Border.StrokeShape><RoundRectangle CornerRadius="8" /></Border.StrokeShape>
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnProfileTapped" />
+                </Border.GestureRecognizers>
+                <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+                    <Border WidthRequest="22" HeightRequest="22" BackgroundColor="{StaticResource Accent}" StrokeThickness="0">
+                        <Border.StrokeShape><RoundRectangle CornerRadius="6" /></Border.StrokeShape>
+                        <Label Text="{Binding Profile.Initial, Source={x:Reference Root}}" FontSize="11" FontAttributes="Bold" TextColor="White" HorizontalOptions="Center" VerticalOptions="Center" />
+                    </Border>
+                    <VerticalStackLayout Spacing="0">
+                        <Label Text="PROFILE" Style="{StaticResource EyebrowLabel}" FontSize="9" />
+                        <Label Text="{Binding Profile.Name, Source={x:Reference Root}}" FontSize="12" FontAttributes="Bold" LineBreakMode="TailTruncation" MaxLines="1" />
+                    </VerticalStackLayout>
+                    <Label Text="▾" FontSize="11" TextColor="{StaticResource TextFaint}" VerticalOptions="Center" />
+                </HorizontalStackLayout>
+            </Border>
+
+            <!-- ============ PAGES HEADER ============ -->
+            <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Padding="6,0">
+                <Label Text="PAGES" Style="{StaticResource EyebrowLabel}" VerticalOptions="Center" />
+                <Button Grid.Column="1" Style="{StaticResource GhostButton}" Text="+" FontSize="14"
+                        IsVisible="{Binding Editing, Source={x:Reference Root}}" Clicked="OnAddPageClicked" />
+            </Grid>
+
+            <!-- ============ PAGES LIST ============ -->
+            <CollectionView Grid.Row="2" ItemsSource="{Binding Pages, Source={x:Reference Root}}" SelectionMode="Single"
+                            SelectedItem="{Binding ActivePage, Source={x:Reference Root}, Mode=TwoWay}">
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="models:Page">
+                        <Grid ColumnDefinitions="Auto,*,Auto" Padding="8,7" ColumnSpacing="8" BackgroundColor="Transparent">
+                            <Grid.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnPageRowTapped" />
+                            </Grid.GestureRecognizers>
+                            <Label Grid.Column="0" Text="{Binding IconGlyph}" FontSize="14" TextColor="{StaticResource TextDim}" VerticalOptions="Center" />
+                            <Label Grid.Column="1" Text="{Binding Name}" FontSize="12" VerticalOptions="Center" />
+                            <Label Grid.Column="2" Text="{Binding TileCount}" FontFamily="GeistMono" FontSize="10" TextColor="{StaticResource TextFaint}" VerticalOptions="Center" />
+                        </Grid>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+
+            <!-- ============ FOOTER ============ -->
+            <VerticalStackLayout Grid.Row="3" Spacing="2">
+                <BoxView HeightRequest="1" Color="{StaticResource BorderSubtle}" Margin="0,0,0,6" />
+                <Button Style="{StaticResource GhostButton}" Text="⇲  Setups" HorizontalOptions="Fill" />
+                <Button Style="{StaticResource GhostButton}" Text="🎨  Theme" HorizontalOptions="Fill" />
+                <Button Style="{StaticResource GhostButton}" Text="⌧  Plug-ins" HorizontalOptions="Fill" />
+            </VerticalStackLayout>
+
+        </Grid>
+    </Border>
+</ContentView>
