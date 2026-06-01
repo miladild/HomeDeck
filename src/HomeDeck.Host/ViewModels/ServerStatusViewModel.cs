@@ -50,6 +50,7 @@ public sealed class ServerStatusViewModel : INotifyPropertyChanged
         _nav = nav;
         _press = press;
         _connections.ConnectionsChanged += OnConnectionsChanged;
+        Refresh();
     }
 
     public string ServerName => _options.ServerName;
@@ -65,7 +66,26 @@ public sealed class ServerStatusViewModel : INotifyPropertyChanged
     public IReadOnlyList<MonitorInfo> Monitors => _displays.ListMonitors();
     public IReadOnlyList<DeckButton> Buttons { get; private set; } = Array.Empty<DeckButton>();
     public IReadOnlyList<DeckPage> Pages { get; private set; } = Array.Empty<DeckPage>();
-    public DeckPage ActivePage { get; private set; } = null!;
+    private DeckPage _activePage = null!;
+    private bool _navigating;
+    public DeckPage ActivePage
+    {
+        get => _activePage;
+        set
+        {
+            if (value is null || _navigating || ReferenceEquals(_activePage, value)) return;
+            _navigating = true;
+            try
+            {
+                _nav.OpenPageAsync(value.Id, CancellationToken.None).GetAwaiter().GetResult();
+                Refresh();
+            }
+            finally
+            {
+                _navigating = false;
+            }
+        }
+    }
     public Profile ActiveProfile { get; private set; } = new Profile("default", "Default Profile");
     public IReadOnlyList<Profile> Profiles { get; private set; } = new[] { new Profile("default", "Default Profile") };
     private DeckButton? _selectedButton;
@@ -96,7 +116,7 @@ public sealed class ServerStatusViewModel : INotifyPropertyChanged
     public void Refresh()
     {
         var page = _pages.GetActiveAsync(CancellationToken.None).GetAwaiter().GetResult();
-        ActivePage = page;
+        _activePage = page;
         CurrentPageName = page.Name;
         Buttons = page.Buttons.OrderBy(b => b.Row).ThenBy(b => b.Column).ToArray();
         Pages = _pages.GetAllAsync(CancellationToken.None).GetAwaiter().GetResult().ToArray();

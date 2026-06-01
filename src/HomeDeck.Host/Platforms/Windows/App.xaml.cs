@@ -16,6 +16,11 @@ public partial class App : MauiWinUIApplication
 	/// </summary>
 	public App()
 	{
+		AppDomain.CurrentDomain.FirstChanceException += (_, fce) =>
+			System.Diagnostics.Debug.WriteLine(
+				$"[HOMEDECK-FCE] {fce.Exception.GetType().FullName}: {fce.Exception.Message}" +
+				$"\n  Inner: {fce.Exception.InnerException?.GetType().FullName}: {fce.Exception.InnerException?.Message}" +
+				$"\n{fce.Exception.StackTrace}");
 		this.InitializeComponent();
 	}
 

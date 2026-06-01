@@ -1,11 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
 	<PropertyGroup>
-		<!-- HomeDeck.Client runs on phones/tablets only (Android + iOS).
-		     iOS is intentionally only enabled when building on/from macOS, since iOS builds
-		     require a Mac toolchain. To enable iOS builds, set EnableIosTarget=true (Mac only)
-		     or add net10.0-ios manually when you have a Mac available. -->
-		<TargetFrameworks>net10.0-android</TargetFrameworks>
+		<!-- HomeDeck.Client runs on phones/tablets (Android + iOS) and Windows for local testing.
+				 iOS is intentionally only enabled when building on/from macOS, since iOS builds
+				 require a Mac toolchain. To enable iOS builds, set EnableIosTarget=true (Mac only)
+				 or add net10.0-ios manually when you have a Mac available. -->
+		<TargetFrameworks>net10.0-android;net10.0-windows10.0.19041.0</TargetFrameworks>
 		<TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('osx')) Or '$(EnableIosTarget)' == 'true'">$(TargetFrameworks);net10.0-ios</TargetFrameworks>
 
 		<OutputType>Exe</OutputType>
@@ -35,6 +35,9 @@
 
 		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'ios'">15.0</SupportedOSPlatformVersion>
 		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'android'">21.0</SupportedOSPlatformVersion>
+		<SupportedOSPlatformVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</SupportedOSPlatformVersion>
+		<TargetPlatformMinVersion Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">10.0.17763.0</TargetPlatformMinVersion>
+		<WindowsPackageType Condition="$([MSBuild]::GetTargetPlatformIdentifier('$(TargetFramework)')) == 'windows'">None</WindowsPackageType>
 	</PropertyGroup>
 
 	<ItemGroup>

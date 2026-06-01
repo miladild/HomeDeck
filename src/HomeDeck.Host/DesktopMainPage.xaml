@@ -37,7 +37,8 @@
             </Grid.ColumnDefinitions>
 
             <!-- Left rail -->
-            <controls:PagesRail Grid.Column="0"
+            <controls:PagesRail x:Name="LeftRail"
+                                Grid.Column="0"
                                 Pages="{Binding Pages}"
                                 ActivePage="{Binding ActivePage, Mode=TwoWay}"
                                 Editing="{Binding Editing}"
@@ -101,5 +102,9 @@
         <controls:ActionPickerModal Grid.Row="0" Grid.RowSpan="3" Grid.ColumnSpan="3"
                                     x:Name="ActionPicker"
                                     ActionPicked="OnActionPicked" />
+
+        <!-- ============ MONITOR SETUPS MODAL OVERLAY ============ -->
+        <controls:MonitorSetupsPanel Grid.Row="0" Grid.RowSpan="3" Grid.ColumnSpan="3"
+                                     x:Name="MonitorSetups" />
     </Grid>
 </ContentPage>

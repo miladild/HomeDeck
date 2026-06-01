@@ -75,16 +75,16 @@
 	  <MauiXaml Update="Controls\HostTopBar.xaml">
 	    <Generator>MSBuild:Compile</Generator>
 	  </MauiXaml>
+	  <MauiXaml Update="Controls\MonitorSetupsPanel.xaml">
+	    <Generator>MSBuild:Compile</Generator>
+	  </MauiXaml>
 	  <MauiXaml Update="Controls\PagesRail.xaml">
 	    <Generator>MSBuild:Compile</Generator>
 	  </MauiXaml>
 		<MauiXaml Update="Controls\TileInspector.xaml">
 			<Generator>MSBuild:Compile</Generator>
 		</MauiXaml>
-		<MauiXaml Update="Controls\ActionPickerModal.xaml">
-			<Generator>MSBuild:Compile</Generator>
-		</MauiXaml>
-	  <MauiXaml Update="Controls\Tiles\ActionTile.xaml">
+		<MauiXaml Update="Controls\Tiles\ActionTile.xaml">
 	    <Generator>MSBuild:Compile</Generator>
 	  </MauiXaml>
 	  <MauiXaml Update="Controls\Tiles\FolderTile.xaml">

@@ -12,8 +12,28 @@ public partial class DesktopMainPage : ContentPage
         _viewModel = viewModel;
         BindingContext = _viewModel;
         InitializeComponent();
-        
+
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+
+        LeftRail.AddPageRequested += OnAddPageRequested;
+        LeftRail.SetupsRequested += OnSetupsRequested;
+    }
+
+    protected override void OnHandlerChanged()
+    {
+        base.OnHandlerChanged();
+    }
+
+    private async void OnAddPageRequested(object? sender, EventArgs e)
+    {
+        var name = await DisplayPromptAsync("New Page", "Enter a name for the new page:", "Create", "Cancel", "My Page");
+        if (!string.IsNullOrWhiteSpace(name))
+            await _viewModel.AddSubpageAsync(name);
+    }
+
+    private void OnSetupsRequested(object? sender, EventArgs e)
+    {
+        MonitorSetups.Show(_viewModel);
     }
 
     private async void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

@@ -51,10 +51,13 @@ public partial class PagesRail : ContentView
     }
 
     public event EventHandler? AddPageRequested;
+    public event EventHandler? SetupsRequested;
 
     public PagesRail() => InitializeComponent();
 
     private void OnAddPageClicked(object? sender, EventArgs e) => AddPageRequested?.Invoke(this, EventArgs.Empty);
+
+    private void OnSetupsClicked(object? sender, EventArgs e) => SetupsRequested?.Invoke(this, EventArgs.Empty);
 
     private void OnPageRowTapped(object? sender, TappedEventArgs e)
     {

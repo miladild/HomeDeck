@@ -11,7 +11,7 @@ public partial class HostTopBar : ContentView
         BindableProperty.Create(nameof(ConnectedCount), typeof(int), typeof(HostTopBar), 0);
 
     public static readonly BindableProperty HostAddressesProperty =
-        BindableProperty.Create(nameof(HostAddresses), typeof(IList<string>), typeof(HostTopBar), default(IList<string>));
+        BindableProperty.Create(nameof(HostAddresses), typeof(IReadOnlyList<string>), typeof(HostTopBar), default(IReadOnlyList<string>));
 
     public static readonly BindableProperty ClientsProperty =
         BindableProperty.Create(nameof(Clients), typeof(IList<ClientInfo>), typeof(HostTopBar), default(IList<ClientInfo>));
@@ -28,9 +28,9 @@ public partial class HostTopBar : ContentView
         set => SetValue(ConnectedCountProperty, value);
     }
 
-    public IList<string> HostAddresses
+    public IReadOnlyList<string> HostAddresses
     {
-        get => (IList<string>)GetValue(HostAddressesProperty);
+        get => (IReadOnlyList<string>)GetValue(HostAddressesProperty);
         set => SetValue(HostAddressesProperty, value);
     }
 
@@ -57,12 +57,14 @@ public partial class HostTopBar : ContentView
             var isEditing = (bool)newValue;
             if (isEditing)
             {
-                bar.EditBtn.Style = (Style)Application.Current!.Resources["PrimaryButton"];
+                if (Application.Current?.Resources.TryGetValue("PrimaryButton", out var ps) == true && ps is Style primaryStyle)
+                    bar.EditBtn.Style = primaryStyle;
                 bar.EditBtn.Text = "✓ Done editing";
             }
             else
             {
-                bar.EditBtn.Style = (Style)Application.Current!.Resources["SecondaryButton"];
+                if (Application.Current?.Resources.TryGetValue("SecondaryButton", out var ss) == true && ss is Style secondaryStyle)
+                    bar.EditBtn.Style = secondaryStyle;
                 bar.EditBtn.Text = "✎ Edit";
             }
         }
@@ -70,7 +72,7 @@ public partial class HostTopBar : ContentView
 
     private async void OnConnectionPillTapped(object? sender, TappedEventArgs e)
     {
-        var addresses = HostAddresses is not null ? string.Join("\n", HostAddresses) : "None";
+        var addresses = HostAddresses is { Count: > 0 } ? string.Join("\n", HostAddresses) : "None";
         await Shell.Current.DisplayAlert("LAN Endpoints", $"Addresses:\n{addresses}", "OK");
     }
 }

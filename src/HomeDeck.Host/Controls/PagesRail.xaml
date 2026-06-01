@@ -57,7 +57,7 @@
             <!-- ============ FOOTER ============ -->
             <VerticalStackLayout Grid.Row="3" Spacing="2">
                 <BoxView HeightRequest="1" Color="{StaticResource BorderSubtle}" Margin="0,0,0,6" />
-                <Button Style="{StaticResource GhostButton}" Text="⇲  Setups" HorizontalOptions="Fill" />
+                <Button Style="{StaticResource GhostButton}" Text="⇲  Setups" HorizontalOptions="Fill" Clicked="OnSetupsClicked" />
                 <Button Style="{StaticResource GhostButton}" Text="🎨  Theme" HorizontalOptions="Fill" />
                 <Button Style="{StaticResource GhostButton}" Text="⌧  Plug-ins" HorizontalOptions="Fill" />
             </VerticalStackLayout>

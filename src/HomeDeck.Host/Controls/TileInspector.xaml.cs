@@ -21,17 +21,17 @@ public partial class TileInspector : ContentView
 
     private void OnSetKindAction(object? sender, EventArgs e)
     {
-        if (SelectedButton is not null) SelectedButton.Kind = TileKind.Action;
+        if (SelectedButton is not null) SelectedButton = SelectedButton with { Kind = TileKind.Action };
     }
 
     private void OnSetKindToggle(object? sender, EventArgs e)
     {
-        if (SelectedButton is not null) SelectedButton.Kind = TileKind.Toggle;
+        if (SelectedButton is not null) SelectedButton = SelectedButton with { Kind = TileKind.Toggle };
     }
 
     private void OnSetKindCpu(object? sender, EventArgs e)
     {
-        if (SelectedButton is not null) SelectedButton.Kind = TileKind.LiveCpu;
+        if (SelectedButton is not null) SelectedButton = SelectedButton with { Kind = TileKind.LiveCpu };
     }
 
     private void OnConfigureActionClicked(object? sender, EventArgs e)
