@@ -15,13 +15,19 @@ function Step($text) {
 $repo = Split-Path -Parent $PSScriptRoot
 $hostProj = Join-Path $repo "src/HomeDeck.Host/HomeDeck.Host.csproj"
 $clientProj = Join-Path $repo "src/HomeDeck.Client/HomeDeck.Client.csproj"
-$testsProj = Join-Path $repo "tests/HomeDeck.Core.Tests/HomeDeck.Core.Tests.csproj"
+$testProjects = @(
+    (Join-Path $repo "tests/HomeDeck.Core.Tests/HomeDeck.Core.Tests.csproj"),
+    (Join-Path $repo "tests/HomeDeck.Networking.Tests/HomeDeck.Networking.Tests.csproj"))
 
 Step "1/5 Running unit tests"
-dotnet test "$testsProj" -c $Configuration -nologo -v:m
+foreach ($testProject in $testProjects) {
+    dotnet test "$testProject" -c $Configuration -nologo -v:m
+    if ($LASTEXITCODE -ne 0) { throw "Tests failed: $testProject" }
+}
 
 Step "2/5 Building host"
 dotnet build "$hostProj" -c $Configuration -nologo -v:m
+if ($LASTEXITCODE -ne 0) { throw "Host build failed" }
 
 Step "3/5 Starting host"
 $existing = Get-NetTCPConnection -LocalPort 8910 -State Listen -ErrorAction SilentlyContinue
@@ -32,11 +38,12 @@ if ($existing) {
     Start-Sleep -Seconds 2
 }
 
-Step "4/5 Building Android client"
-dotnet build "$clientProj" -c $Configuration -f $FrameworkClient -nologo -v:m
-
-if (-not $NoClientLaunch) {
-    Step "5/5 Launching Android client on $AdbTarget"
+if ($NoClientLaunch) {
+    Step "4/5 Building Android client"
+    dotnet build "$clientProj" -c $Configuration -f $FrameworkClient -nologo -v:m
+    if ($LASTEXITCODE -ne 0) { throw "Client build failed" }
+} else {
+    Step "4/5 Waiting for $AdbTarget"
     $deviceOnline = $false
     for ($i = 0; $i -lt 30; $i++) {
         try {
@@ -49,11 +56,15 @@ if (-not $NoClientLaunch) {
 
     $booted = $false
     for ($i = 0; $i -lt 60; $i++) {
-        $v = (adb -s $AdbTarget shell getprop sys.boot_completed 2>$null).Trim()
+        $v = "$(adb -s $AdbTarget shell getprop sys.boot_completed 2>$null)".Trim()
         if ($v -eq "1") { $booted = $true; break }
         Start-Sleep -Seconds 2
     }
     if (-not $booted) { throw "Android device boot not completed: $AdbTarget" }
+
+    Step "5/5 Building, installing and launching Android client"
+    dotnet build "$clientProj" -c $Configuration -f $FrameworkClient -t:Install "-p:AdbTarget=-s $AdbTarget" -nologo -v:m
+    if ($LASTEXITCODE -ne 0) { throw "Client build or install failed" }
     adb -s $AdbTarget shell monkey -p com.homedeck.client -c android.intent.category.LAUNCHER 1 | Out-Null
 }
 

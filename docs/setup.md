@@ -1,0 +1,109 @@
+# Setup guide
+
+## 1. Requirements
+
+| Item | Needed for |
+|---|---|
+| Windows 10 version 1809 or later, or Windows 11 | PC app |
+| [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) | Both |
+| .NET MAUI workload | Both |
+| Android SDK and a JDK (Visual Studio's ".NET MAUI" workload installs both) | Phone app |
+| Android 5.0 or later | Phone |
+| PC and phone on the same local network | Connecting |
+
+Install the workload once:
+
+```powershell
+dotnet workload install maui
+```
+
+## 2. Get the code
+
+```powershell
+git clone https://github.com/miladild/HomeDeck.git
+cd HomeDeck
+```
+
+## 3. Start the PC app
+
+```powershell
+dotnet run --project src/HomeDeck.Host/HomeDeck.Host.csproj -c Release
+```
+
+The window shows your deck. The server listens on TCP port **8910**.
+
+When Windows Firewall asks, allow HomeDeck on **private networks**. If you dismissed the prompt, add the rule from an administrator PowerShell:
+
+```powershell
+New-NetFirewallRule -DisplayName "HomeDeck" -Direction Inbound -Protocol TCP -LocalPort 8910 -Action Allow -Profile Private
+```
+
+## 4. Install the phone app
+
+Build the APK:
+
+```powershell
+dotnet build src/HomeDeck.Client/HomeDeck.Client.csproj -c Release -f net10.0-android
+```
+
+The signed APK is at:
+
+```text
+src/HomeDeck.Client/bin/Release/net10.0-android/com.homedeck.client-Signed.apk
+```
+
+It is signed with a local development key, which is enough for installing it yourself. Install it either way:
+
+- **USB:** enable Developer options and USB debugging on the phone, then run `adb install -r <path to the APK>`.
+- **Copy the file:** send the APK to the phone, open it, and allow installing from that source.
+
+## 5. Pair the phone
+
+1. On the PC, click **Pair phone**. A 6-digit code and one or more addresses appear.
+2. On the phone, enter the address, for example `ws://192.168.1.20:8910/`, and tap **Connect**.
+3. The phone says it is not paired and shows a **Pairing code** field. Enter the code and tap **Connect** again.
+
+![The pairing window on the PC and the code field on the phone](images/pairing.png)
+
+The code works for one phone and expires after two minutes. After five wrong codes the pairing window closes; click **New code**.
+
+From then on the phone connects by itself when you open the app.
+
+To remove a phone, click **Pair phone** and choose **Remove** next to its name. It is disconnected immediately.
+
+## 6. Try the example deck (optional)
+
+[`examples/pages.json`](examples/pages.json) adds media keys, app launchers and a monitor setups tile. Close the PC app first, back up your own deck if you have one, then copy the file:
+
+```powershell
+$data = "$env:LOCALAPPDATA\HomeDeck"
+New-Item -ItemType Directory -Force $data | Out-Null
+if (Test-Path "$data\pages.json") { Copy-Item "$data\pages.json" "$data\pages.backup.json" }
+Copy-Item docs\examples\pages.json "$data\pages.json"
+```
+
+## Where your data is stored
+
+Everything is in `%LOCALAPPDATA%\HomeDeck`:
+
+| File | Contents |
+|---|---|
+| `pages.json` | Your pages and tiles |
+| `monitor-setups.json` | Saved monitor setups and monitor names |
+| `paired-devices.json` | Paired phones and their secrets. Do not share it |
+
+Set the `HOMEDECK_DATA_DIR` environment variable to use another folder, for example to experiment without touching your real deck.
+
+If the contents of a file are not valid, HomeDeck keeps a copy named `<file>.corrupt-<time>` and starts with defaults.
+
+## Troubleshooting
+
+| Symptom | What to check |
+|---|---|
+| The phone cannot connect | PC app is running; both are on the same network; the network is set to *Private* in Windows; the firewall rule exists |
+| Several addresses are listed | Use the one in the same range as the phone's Wi-Fi address |
+| "This phone is not paired" | Click **Pair phone** on the PC and enter the new code. This also happens after the app is uninstalled or its data is cleared |
+| "The host did not send a pairing challenge" | The PC app is older than the phone app. Update and restart it |
+| Server error mentioning port 8910 | Another program, or a second copy of HomeDeck, already uses the port |
+| Guest Wi-Fi does not work | Guest networks usually block devices from reaching each other |
+| Android emulator | Use `ws://10.0.2.2:8910/`, which is the emulator's route to the PC |

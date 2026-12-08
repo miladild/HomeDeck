@@ -49,7 +49,7 @@ public static class MonitorSetupsPageFactory
 
     private static DeckButton MonitorToggleTile(MonitorInfo monitor, string? alias, int slot)
     {
-        // For example "1: Dell U2722DE (HDMI)" or "3: Generic PnP Monitor (off)".
+        // For example "1: Contoso Pro 27 (HDMI)" or "3: Generic PnP Monitor (off)".
         var displayName = string.IsNullOrWhiteSpace(alias) ? monitor.FriendlyName : alias;
         var title = $"{monitor.WindowsIndex}: {displayName}";
         if (!string.IsNullOrWhiteSpace(monitor.ConnectorKind))

@@ -1,0 +1,366 @@
+{
+  "SchemaVersion": 2,
+  "ActivePageId": "home",
+  "Pages": [
+    {
+      "Id": "home",
+      "Name": "Home",
+      "Columns": 4,
+      "Rows": 4,
+      "Buttons": [
+        {
+          "Id": "open-media",
+          "Column": 0,
+          "Row": 0,
+          "Title": "Media",
+          "Icon": "🎵",
+          "Color": "#8764B8",
+          "CurrentStateId": null,
+          "States": [],
+          "OnPress": [
+            {
+              "ActionId": "homedeck.page.open",
+              "Parameters": {
+                "pageId": "media"
+              }
+            }
+          ]
+        },
+        {
+          "Id": "open-apps",
+          "Column": 1,
+          "Row": 0,
+          "Title": "Apps",
+          "Icon": "🚀",
+          "Color": "#0078D4",
+          "CurrentStateId": null,
+          "States": [],
+          "OnPress": [
+            {
+              "ActionId": "homedeck.page.open",
+              "Parameters": {
+                "pageId": "apps"
+              }
+            }
+          ]
+        },
+        {
+          "Id": "view-monitor-setups",
+          "Column": 2,
+          "Row": 0,
+          "Title": "Monitor setups",
+          "Icon": "🖥",
+          "Color": "#0078D4",
+          "CurrentStateId": null,
+          "States": [],
+          "OnPress": [
+            {
+              "ActionId": "homedeck.view.open.monitorSetups",
+              "Parameters": {}
+            }
+          ]
+        },
+        {
+          "Id": "lock",
+          "Column": 3,
+          "Row": 0,
+          "Title": "Lock PC",
+          "Icon": "🔒",
+          "Color": "#5B5FC7",
+          "CurrentStateId": null,
+          "States": [],
+          "OnPress": [
+            {
+              "ActionId": "homedeck.keyboard.hotkey",
+              "Parameters": {
+                "hotkey": "Win+L"
+              }
+            }
+          ]
+        },
+        {
+          "Id": "desktop",
+          "Column": 0,
+          "Row": 1,
+          "Title": "Show desktop",
+          "Icon": "💻",
+          "Color": "#107C10",
+          "CurrentStateId": null,
+          "States": [],
+          "OnPress": [
+            {
+              "ActionId": "homedeck.keyboard.hotkey",
+              "Parameters": {
+                "hotkey": "Win+D"
+              }
+            }
+          ]
+        },
+        {
+          "Id": "mute",
+          "Column": 1,
+          "Row": 1,
+          "Title": "Mute",
+          "Icon": "🔇",
+          "Color": "#605E5C",
+          "CurrentStateId": null,
+          "States": [],
+          "OnPress": [
+            {
+              "ActionId": "homedeck.keyboard.hotkey",
+              "Parameters": {
+                "hotkey": "VolumeMute"
+              }
+            }
+          ]
+        },
+        {
+          "Id": "play",
+          "Column": 2,
+          "Row": 1,
+          "Title": "Play / pause",
+          "Icon": "⏯",
+          "Color": "#C239B3",
+          "CurrentStateId": null,
+          "States": [],
+          "OnPress": [
+            {
+              "ActionId": "homedeck.keyboard.hotkey",
+              "Parameters": {
+                "hotkey": "MediaPlayPause"
+              }
+            }
+          ]
+        },
+        {
+          "Id": "browser",
+          "Column": 3,
+          "Row": 1,
+          "Title": "GitHub",
+          "Icon": "🌐",
+          "Color": "#CA5010",
+          "CurrentStateId": null,
+          "States": [],
+          "OnPress": [
+            {
+              "ActionId": "homedeck.shell.launch",
+              "Parameters": {
+                "path": "https://github.com"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Id": "media",
+      "Name": "Media",
+      "Columns": 4,
+      "Rows": 4,
+      "Buttons": [
+        {
+          "Id": "media-back",
+          "Column": 0,
+          "Row": 0,
+          "Title": "Back",
+          "Icon": "↩",
+          "Color": "#605E5C",
+          "CurrentStateId": null,
+          "States": [],
+          "OnPress": [
+            {
+              "ActionId": "homedeck.page.back",
+              "Parameters": {}
+            }
+          ]
+        },
+        {
+          "Id": "media-prev",
+          "Column": 1,
+          "Row": 0,
+          "Title": "Previous",
+          "Icon": "⏮",
+          "Color": "#8764B8",
+          "CurrentStateId": null,
+          "States": [],
+          "OnPress": [
+            {
+              "ActionId": "homedeck.keyboard.hotkey",
+              "Parameters": {
+                "hotkey": "MediaPrev"
+              }
+            }
+          ]
+        },
+        {
+          "Id": "media-play",
+          "Column": 2,
+          "Row": 0,
+          "Title": "Play / pause",
+          "Icon": "⏯",
+          "Color": "#C239B3",
+          "CurrentStateId": null,
+          "States": [],
+          "OnPress": [
+            {
+              "ActionId": "homedeck.keyboard.hotkey",
+              "Parameters": {
+                "hotkey": "MediaPlayPause"
+              }
+            }
+          ]
+        },
+        {
+          "Id": "media-next",
+          "Column": 3,
+          "Row": 0,
+          "Title": "Next",
+          "Icon": "⏭",
+          "Color": "#8764B8",
+          "CurrentStateId": null,
+          "States": [],
+          "OnPress": [
+            {
+              "ActionId": "homedeck.keyboard.hotkey",
+              "Parameters": {
+                "hotkey": "MediaNext"
+              }
+            }
+          ]
+        },
+        {
+          "Id": "vol-down",
+          "Column": 0,
+          "Row": 1,
+          "Title": "Volume down",
+          "Icon": "🔉",
+          "Color": "#038387",
+          "CurrentStateId": null,
+          "States": [],
+          "OnPress": [
+            {
+              "ActionId": "homedeck.keyboard.hotkey",
+              "Parameters": {
+                "hotkey": "VolumeDown"
+              }
+            }
+          ]
+        },
+        {
+          "Id": "vol-up",
+          "Column": 1,
+          "Row": 1,
+          "Title": "Volume up",
+          "Icon": "🔊",
+          "Color": "#038387",
+          "CurrentStateId": null,
+          "States": [],
+          "OnPress": [
+            {
+              "ActionId": "homedeck.keyboard.hotkey",
+              "Parameters": {
+                "hotkey": "VolumeUp"
+              }
+            }
+          ]
+        },
+        {
+          "Id": "vol-mute",
+          "Column": 2,
+          "Row": 1,
+          "Title": "Mute",
+          "Icon": "🔇",
+          "Color": "#605E5C",
+          "CurrentStateId": null,
+          "States": [],
+          "OnPress": [
+            {
+              "ActionId": "homedeck.keyboard.hotkey",
+              "Parameters": {
+                "hotkey": "VolumeMute"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "Id": "apps",
+      "Name": "Apps",
+      "Columns": 4,
+      "Rows": 4,
+      "Buttons": [
+        {
+          "Id": "apps-back",
+          "Column": 0,
+          "Row": 0,
+          "Title": "Back",
+          "Icon": "↩",
+          "Color": "#605E5C",
+          "CurrentStateId": null,
+          "States": [],
+          "OnPress": [
+            {
+              "ActionId": "homedeck.page.back",
+              "Parameters": {}
+            }
+          ]
+        },
+        {
+          "Id": "notepad",
+          "Column": 1,
+          "Row": 0,
+          "Title": "Notepad",
+          "Icon": "📝",
+          "Color": "#0078D4",
+          "CurrentStateId": null,
+          "States": [],
+          "OnPress": [
+            {
+              "ActionId": "homedeck.shell.launch",
+              "Parameters": {
+                "path": "notepad.exe"
+              }
+            }
+          ]
+        },
+        {
+          "Id": "calc",
+          "Column": 2,
+          "Row": 0,
+          "Title": "Calculator",
+          "Icon": "🧮",
+          "Color": "#107C10",
+          "CurrentStateId": null,
+          "States": [],
+          "OnPress": [
+            {
+              "ActionId": "homedeck.shell.launch",
+              "Parameters": {
+                "path": "calc.exe"
+              }
+            }
+          ]
+        },
+        {
+          "Id": "taskmgr",
+          "Column": 3,
+          "Row": 0,
+          "Title": "Task Manager",
+          "Icon": "📊",
+          "Color": "#CA5010",
+          "CurrentStateId": null,
+          "States": [],
+          "OnPress": [
+            {
+              "ActionId": "homedeck.shell.launch",
+              "Parameters": {
+                "path": "taskmgr.exe"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

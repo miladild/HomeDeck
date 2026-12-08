@@ -128,7 +128,7 @@ public sealed class FileMonitorSetupStoreTests : IDisposable
 
     private static IReadOnlyList<MonitorInfo> Monitors() =>
     [
-        new MonitorInfo("DISPLAY1", "Dell U2722DE", true, true, 2560, 1440, 1, "HDMI"),
+        new MonitorInfo("DISPLAY1", "Contoso Pro 27", true, true, 2560, 1440, 1, "HDMI"),
         new MonitorInfo("DISPLAY2", "Generic PnP Monitor", false, false, 1920, 1080, 2, null),
     ];
 }
