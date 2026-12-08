@@ -43,7 +43,7 @@ The [setup guide](docs/setup.md) covers the Android SDK, installing the APK, the
 
 ![HomeDeck components and how they connect](docs/images/homedeck-architecture.png)
 
-The PC app hosts a WebSocket server on port 8910. The phone draws the page the server sends and reports taps. All actions run on the PC. See [architecture](docs/architecture.md).
+The PC app hosts a WebSocket server on port 8910 by default (set `HOMEDECK_PORT` to use another port; see the [setup guide](docs/setup.md#settings)). The phone draws the page the server sends and reports taps. All actions run on the PC. See [architecture](docs/architecture.md).
 
 ## Documentation
 
@@ -63,3 +63,9 @@ HomeDeck is an early project (0.1.0). Known limits:
 - Traffic is plain `ws://` without encryption. Use it on a network you trust.
 - The editor can assign only actions that take no parameters. Hotkey and launch tiles are added in [`pages.json`](docs/usage.md#hotkey-and-launch-tiles).
 - There is no installer or published release. You build it yourself.
+
+## License
+
+HomeDeck is released under the [MIT License](LICENSE).
+
+Bundled fonts and the diagram viewer have their own licenses, listed in [third-party notices](THIRD_PARTY_NOTICES.md).

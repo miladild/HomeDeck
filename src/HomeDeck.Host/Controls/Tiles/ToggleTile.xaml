@@ -16,6 +16,7 @@
                 </Border>
             </Grid>
             <Label Grid.Row="1" Text="{Binding Title}" FontSize="12" FontAttributes="Bold" VerticalOptions="End"
+                   LineBreakMode="TailTruncation" MaxLines="3"
                    TextColor="{Binding Color, Converter={StaticResource TileForegroundConverter}}" />
         </Grid>
     </Border>

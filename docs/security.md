@@ -23,4 +23,4 @@ HomeDeck lets a phone run actions on your PC, so it is worth knowing exactly wha
 - **The token is stored unencrypted on the PC** in `%LOCALAPPDATA%\HomeDeck\paired-devices.json`. Anything running as your user can read it.
 - **A paired phone can run every tile**, including launch and monitor tiles.
 
-Use HomeDeck on a network you trust. Do not forward port 8910 to the internet, and do not use it on public Wi-Fi.
+Use HomeDeck on a network you trust. Do not forward the HomeDeck port (8910 by default) to the internet, and do not use it on public Wi-Fi.

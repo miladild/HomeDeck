@@ -33,9 +33,25 @@ A running host acts on the real PC. Monitor, lock and desktop tiles do what they
 | Script | Does |
 |---|---|
 | `scripts/dev-loop.ps1` | Tests, builds and starts the host, then builds, installs and launches the phone app on a running emulator |
-| `scripts/dev-clean-restart.ps1` | Stops whatever holds port 8910, starts an emulator if needed, then does the same |
+| `scripts/dev-clean-restart.ps1` | Stops whatever holds the HomeDeck port, starts an emulator if needed, then does the same |
 
-Both need `adb` on `PATH`, and the second also needs `emulator`. Pass `-AdbTarget` or `-AvdName` to choose a device.
+Both scripts take their settings from parameters or environment variables. A parameter wins over the variable, and the variable wins over the default.
+
+| Parameter | Variable | Default | Purpose |
+|---|---|---|---|
+| `-AdbTarget` | `HOMEDECK_ADB_TARGET` | `emulator-5554` | Device that adb installs to and launches the phone app on |
+| `-AvdName` | `HOMEDECK_AVD` | First AVD listed by `emulator -list-avds` | Emulator to start (`dev-clean-restart.ps1` only) |
+| `-Port` | `HOMEDECK_PORT` | `8910` | Host port the scripts free and check, and the port the host starts on |
+
+The scripts find `adb` and `emulator` on `PATH` first. If they are not there, they look in `ANDROID_HOME`, then `ANDROID_SDK_ROOT`. If neither works, the script stops with an error that says what to set. `emulator` is only looked up by `dev-clean-restart.ps1`, and only when it has to start an emulator. `adb` is not needed for `dev-loop.ps1 -NoClientLaunch`.
+
+```powershell
+$env:HOMEDECK_ADB_TARGET = "emulator-5556"
+$env:HOMEDECK_AVD = "Pixel_7_API_35"
+.\scripts\dev-clean-restart.ps1 -Port 8912
+```
+
+If the app closes right after launch, an earlier install has probably left stale files on the device. Run `adb uninstall com.homedeck.client` and run the script again. The phone then needs pairing again.
 
 ## Adding an action
 

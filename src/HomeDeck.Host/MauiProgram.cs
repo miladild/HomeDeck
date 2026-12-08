@@ -66,7 +66,12 @@ public static class MauiProgram
         // Server. Pairing decides which phones may connect; the server id it owns is the one advertised.
         services.AddSingleton(_ => new PairingService(dataDirectory));
         services.AddOptions<HomeDeckServerOptions>()
-            .Configure<PairingService>((options, pairing) => options.ServerId = pairing.ServerId);
+            .Configure<PairingService, ILogger<HomeDeckServer>>((options, pairing, logger) =>
+            {
+                options.ServerId = pairing.ServerId;
+                options.Port = ServerPortSettings.Resolve(
+                    Environment.GetEnvironmentVariable(ServerPortSettings.EnvironmentVariable), logger);
+            });
         services.AddSingleton<ConnectionManager>();
         services.AddSingleton<IConnectionHandler, HomeDeckConnectionHandler>();
         services.AddSingleton<HomeDeckServer>();

@@ -11,7 +11,6 @@ namespace HomeDeck.Host.Controls;
 public partial class PairingPanel : ContentView
 {
     private const string EmptyCode = "------";
-    private const string FallbackAddress = "ws://your-pc-ip:8910/";
 
     private ServerStatusViewModel? _vm;
     private PairingService? _pairing;
@@ -113,7 +112,9 @@ public partial class PairingPanel : ContentView
 
         CodeLabel.Text = open && _code is not null ? _code : EmptyCode;
         StatusLabel.Text = _status;
-        AddressesLabel.Text = _vm.LocalAddresses.Count > 0 ? string.Join("\n", _vm.LocalAddresses) : FallbackAddress;
+        AddressesLabel.Text = _vm.LocalAddresses.Count > 0
+            ? string.Join("\n", _vm.LocalAddresses)
+            : $"ws://your-pc-ip:{_vm.Port}/";
         DevicesList.ItemsSource = devices
             .Select(d => new PairedPhoneRow(
                 d.ClientId,

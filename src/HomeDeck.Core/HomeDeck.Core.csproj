@@ -15,31 +15,4 @@
     <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.0" />
   </ItemGroup>
 
-  <ItemGroup>
-    <None Update="Design\ActionTileTemplate.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </None>
-    <None Update="Design\Colors.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </None>
-    <None Update="Design\DeckTile.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </None>
-    <None Update="Design\DesktopMainPage.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </None>
-    <None Update="Design\HostTopBar.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </None>
-    <None Update="Design\PagesRail.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </None>
-    <None Update="Design\Styles.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </None>
-    <None Update="Design\TileInspector.xaml">
-      <Generator>MSBuild:Compile</Generator>
-    </None>
-  </ItemGroup>
-
 </Project>

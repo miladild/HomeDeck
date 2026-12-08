@@ -30,13 +30,15 @@ cd HomeDeck
 dotnet run --project src/HomeDeck.Host/HomeDeck.Host.csproj -c Release
 ```
 
-The window shows your deck. The server listens on TCP port **8910**.
+The window shows your deck. The server listens on TCP port **8910**, or on the port set in `HOMEDECK_PORT` (see [Settings](#settings)).
 
 When Windows Firewall asks, allow HomeDeck on **private networks**. If you dismissed the prompt, add the rule from an administrator PowerShell:
 
 ```powershell
 New-NetFirewallRule -DisplayName "HomeDeck" -Direction Inbound -Protocol TCP -LocalPort 8910 -Action Allow -Profile Private
 ```
+
+If you set `HOMEDECK_PORT`, put that port in place of `8910` in the command.
 
 ## 4. Install the phone app
 
@@ -60,7 +62,7 @@ It is signed with a local development key, which is enough for installing it you
 ## 5. Pair the phone
 
 1. On the PC, click **Pair phone**. A 6-digit code and one or more addresses appear.
-2. On the phone, enter the address, for example `ws://192.168.1.20:8910/`, and tap **Connect**.
+2. On the phone, enter the address, for example `ws://192.168.1.20:8910/` (use your port if you changed it), and tap **Connect**.
 3. The phone says it is not paired and shows a **Pairing code** field. Enter the code and tap **Connect** again.
 
 ![The pairing window on the PC and the code field on the phone](images/pairing.png)
@@ -92,7 +94,22 @@ Everything is in `%LOCALAPPDATA%\HomeDeck`:
 | `monitor-setups.json` | Saved monitor setups and monitor names |
 | `paired-devices.json` | Paired phones and their secrets. Do not share it |
 
-Set the `HOMEDECK_DATA_DIR` environment variable to use another folder, for example to experiment without touching your real deck.
+## Settings
+
+Both settings are environment variables. Set them in the shell before you start the PC app. Nothing needs to be set for the defaults.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `HOMEDECK_PORT` | `8910` | TCP port the PC app listens on. Must be 1 to 65535. An invalid value is ignored with a warning in the log, and 8910 is used |
+| `HOMEDECK_DATA_DIR` | `%LOCALAPPDATA%\HomeDeck` | Folder for pages, monitor setups and paired phones. Use another folder to experiment without touching your real deck |
+
+For example, to run on port 8912 with a separate data folder:
+
+```powershell
+$env:HOMEDECK_PORT = "8912"
+$env:HOMEDECK_DATA_DIR = "$env:TEMP\homedeck-test"
+dotnet run --project src/HomeDeck.Host/HomeDeck.Host.csproj -c Release
+```
 
 If the contents of a file are not valid, HomeDeck keeps a copy named `<file>.corrupt-<time>` and starts with defaults.
 
@@ -104,6 +121,6 @@ If the contents of a file are not valid, HomeDeck keeps a copy named `<file>.cor
 | Several addresses are listed | Use the one in the same range as the phone's Wi-Fi address |
 | "This phone is not paired" | Click **Pair phone** on the PC and enter the new code. This also happens after the app is uninstalled or its data is cleared |
 | "The host did not send a pairing challenge" | The PC app is older than the phone app. Update and restart it |
-| Server error mentioning port 8910 | Another program, or a second copy of HomeDeck, already uses the port |
+| Server error mentioning the port | Another program, or a second copy of HomeDeck, already uses the port. Change `HOMEDECK_PORT` or stop the other program |
 | Guest Wi-Fi does not work | Guest networks usually block devices from reaching each other |
-| Android emulator | Use `ws://10.0.2.2:8910/`, which is the emulator's route to the PC |
+| Android emulator | Use `ws://10.0.2.2:8910/` (or your `HOMEDECK_PORT`), which is the emulator's route to the PC |

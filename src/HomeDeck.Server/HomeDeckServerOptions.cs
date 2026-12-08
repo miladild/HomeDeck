@@ -4,8 +4,11 @@ namespace HomeDeck.Server;
 
 public sealed class HomeDeckServerOptions
 {
-    /// <summary>TCP port to listen on. Default 8910 (chosen because it's unlikely to clash). 0 picks any free port.</summary>
-    public int Port { get; set; } = 8910;
+    /// <summary>
+    /// TCP port to listen on. Default 8910; the host app sets it from <c>HOMEDECK_PORT</c> (see <see cref="ServerPortSettings"/>).
+    /// 0 picks any free port.
+    /// </summary>
+    public int Port { get; set; } = ServerPortSettings.DefaultPort;
 
     /// <summary>Local address to bind. Default is all IPv4 interfaces.</summary>
     public IPAddress ListenAddress { get; set; } = IPAddress.Any;
