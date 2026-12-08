@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Text.Json;
 using HomeDeck.Shared.Protocol;
 
 namespace HomeDeck.Server;
@@ -32,19 +33,24 @@ public sealed class ConnectionManager
     public async Task BroadcastAsync(HomeDeckMessage message, CancellationToken cancellationToken)
     {
         var snapshot = _connections.Values.ToArray();
+        if (snapshot.Length == 0)
+        {
+            return;
+        }
+        var payload = JsonSerializer.SerializeToUtf8Bytes(message, HomeDeckJson.Options);
         var tasks = new List<Task>(snapshot.Length);
         foreach (var connection in snapshot)
         {
-            tasks.Add(SafeSendAsync(connection, message, cancellationToken));
+            tasks.Add(SafeSendAsync(connection, payload, cancellationToken));
         }
         await Task.WhenAll(tasks).ConfigureAwait(false);
     }
 
-    private static async Task SafeSendAsync(HomeDeckConnection connection, HomeDeckMessage message, CancellationToken cancellationToken)
+    private static async Task SafeSendAsync(HomeDeckConnection connection, ReadOnlyMemory<byte> payload, CancellationToken cancellationToken)
     {
         try
         {
-            await connection.SendAsync(message, cancellationToken).ConfigureAwait(false);
+            await connection.SendAsync(payload, cancellationToken).ConfigureAwait(false);
         }
         catch
         {

@@ -15,10 +15,11 @@
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Padding="0,6">
             <VerticalStackLayout Spacing="2">
                 <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
-                    <Ellipse WidthRequest="6" HeightRequest="6" Fill="#6CCF8E" VerticalOptions="Center" />
+                    <Ellipse WidthRequest="6" HeightRequest="6" Fill="{Binding StatusBrush}" VerticalOptions="Center" />
                     <Label Text="HomeDeck Client" FontSize="11" FontAttributes="Bold" TextColor="#ECECEF" />
+                    <Label Text="{Binding StateText}" FontSize="11" TextColor="#9A9AA3" />
                 </HorizontalStackLayout>
-                <Label Text="{Binding ServerUrl}" FontFamily="GeistMono" FontSize="9" TextColor="#5E5E66" />
+                <Label Text="{Binding ServerUrl}" FontSize="9" TextColor="#5E5E66" />
             </VerticalStackLayout>
             <Button Grid.Column="1" Text="Disconnect" FontSize="11" HeightRequest="30" Padding="10,0" Clicked="OnDisconnectClicked" BackgroundColor="#141417" BorderColor="#2A2A30" BorderWidth="1" CornerRadius="6" TextColor="#ececef" />
         </Grid>
@@ -26,7 +27,9 @@
         <!-- Deck buttons list -->
         <CollectionView Grid.Row="1"
                         ItemsSource="{Binding Buttons}"
-                        SelectionMode="None">
+                        SelectionMode="None"
+                        ItemSizingStrategy="MeasureFirstItem"
+                        Opacity="{Binding DeckOpacity}">
             <CollectionView.ItemsLayout>
                 <GridItemsLayout Orientation="Vertical"
                                  Span="{Binding DisplayColumns}"
@@ -46,7 +49,7 @@
                         <Grid>
                             <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="6" Padding="6">
                                 <Label Text="{Binding Icon}" FontSize="20" HorizontalOptions="Center" TextColor="#ECECEF" />
-                                <Label Text="{Binding Title}" FontSize="11" FontAttributes="Bold" HorizontalOptions="Center" HorizontalTextAlignment="Center" TextColor="#ECECEF" LineBreakMode="TailTruncation" MaxLines="1" />
+                                <Label Text="{Binding Title}" FontSize="11" FontAttributes="Bold" HorizontalOptions="Center" HorizontalTextAlignment="Center" TextColor="#ECECEF" LineBreakMode="TailTruncation" MaxLines="3" />
                             </VerticalStackLayout>
                         </Grid>
                     </Border>
@@ -54,8 +57,15 @@
             </CollectionView.ItemTemplate>
         </CollectionView>
 
-        <!-- Bottom Switcher Dock Placeholder -->
-        <Border Grid.Row="2" BackgroundColor="#111113" Stroke="#1A1A1F" StrokeThickness="1" Padding="10" HeightRequest="52">
+        <!-- Self-dismissing message banner -->
+        <Border x:Name="ErrorBanner" Grid.Row="1" IsVisible="False" Opacity="0" InputTransparent="True"
+                VerticalOptions="End" BackgroundColor="#3A1D22" Stroke="#E06C75" StrokeThickness="1" Padding="12,8">
+            <Border.StrokeShape><RoundRectangle CornerRadius="8" /></Border.StrokeShape>
+            <Label x:Name="ErrorLabel" FontSize="12" TextColor="#ECECEF" HorizontalTextAlignment="Center" />
+        </Border>
+
+        <!-- Bottom Switcher Dock Placeholder: hidden until its buttons do something -->
+        <Border Grid.Row="2" IsVisible="False" BackgroundColor="#111113" Stroke="#1A1A1F" StrokeThickness="1" Padding="10" HeightRequest="52">
             <Border.StrokeShape><RoundRectangle CornerRadius="26" /></Border.StrokeShape>
             <Grid ColumnDefinitions="*,*,*,*">
                 <Button Grid.Column="0" Text="Deck" TextColor="#A07CFF" FontSize="11" BackgroundColor="Transparent" Padding="0" />

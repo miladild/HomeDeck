@@ -15,6 +15,14 @@ namespace HomeDeck.Platform.Windows.Display;
 [SupportedOSPlatform("windows")]
 public sealed class DisplayController : IDisplayController
 {
+    // DISPLAYCONFIG_MODE_INFO_TYPE_SOURCE: the mode entry that carries a source's desktop position.
+    private const uint ModeInfoTypeSource = 1;
+
+    // Guards against a driver that never ends its mode list; real lists run to a few hundred.
+    private const int MaxEnumeratedModes = 10_000;
+
+    // Serialises topology changes so two requests can't both pass the safety checks.
+    private readonly object _topologyLock = new();
     private readonly ILogger<DisplayController> _logger;
     private readonly ConcurrentDictionary<string, Win32Display.DEVMODE> _lastKnownModes =
         new(StringComparer.OrdinalIgnoreCase);
@@ -202,6 +210,14 @@ public sealed class DisplayController : IDisplayController
     {
         ArgumentException.ThrowIfNullOrEmpty(deviceName);
 
+        lock (_topologyLock)
+        {
+            DisableMonitorCore(deviceName);
+        }
+    }
+
+    private void DisableMonitorCore(string deviceName)
+    {
         var monitors = ListMonitors();
         var target = monitors.FirstOrDefault(m => string.Equals(m.DeviceName, deviceName, StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidOperationException($"Monitor not found: {deviceName}");
@@ -234,6 +250,14 @@ public sealed class DisplayController : IDisplayController
     {
         ArgumentException.ThrowIfNullOrEmpty(deviceName);
 
+        lock (_topologyLock)
+        {
+            EnableMonitorCore(deviceName);
+        }
+    }
+
+    private void EnableMonitorCore(string deviceName)
+    {
         var monitors = ListMonitors();
         var target = monitors.FirstOrDefault(m => string.Equals(m.DeviceName, deviceName, StringComparison.OrdinalIgnoreCase));
         if (target?.IsAttached == true)
@@ -244,15 +268,6 @@ public sealed class DisplayController : IDisplayController
 
         _logger.LogInformation("Enabling monitor {DeviceName}", deviceName);
 
-        // First try CCD from DATABASE_CURRENT, which contains persisted mode bindings for
-        // inactive paths (this can re-enable real previously-attached monitors cleanly).
-        if (TryAttachWithCcdDatabase(deviceName))
-        {
-            ApplyRecommendedResolutionForDevice(deviceName);
-            return;
-        }
-
-        // Fall back to the classic registry DEVMODE path.
         _lastKnownModes.TryGetValue(deviceName, out var cachedMode);
         AttachWithChangeDisplaySettings(deviceName, cachedMode);
         ApplyRecommendedResolutionForDevice(deviceName);
@@ -266,17 +281,20 @@ public sealed class DisplayController : IDisplayController
 
     public bool ToggleMonitor(string deviceName)
     {
-        var monitors = ListMonitors();
-        var target = monitors.FirstOrDefault(m => string.Equals(m.DeviceName, deviceName, StringComparison.OrdinalIgnoreCase))
-            ?? throw new InvalidOperationException($"Monitor not found: {deviceName}");
-
-        if (target.IsAttached)
+        lock (_topologyLock)
         {
-            DisableMonitor(deviceName);
-            return false;
+            var monitors = ListMonitors();
+            var target = monitors.FirstOrDefault(m => string.Equals(m.DeviceName, deviceName, StringComparison.OrdinalIgnoreCase))
+                ?? throw new InvalidOperationException($"Monitor not found: {deviceName}");
+
+            if (target.IsAttached)
+            {
+                DisableMonitor(deviceName);
+                return false;
+            }
+            EnableMonitor(deviceName);
+            return true;
         }
-        EnableMonitor(deviceName);
-        return true;
     }
 
     /// <summary>
@@ -288,7 +306,9 @@ public sealed class DisplayController : IDisplayController
     private static void DetachWithCcd(string deviceName)
     {
         var (paths, modes) = QueryAllPaths();
-        var matched = false;
+
+        // The safety rules are checked against this exact snapshot, which is what gets applied.
+        EnsureSafeToDetach(deviceName, paths, modes, out var matched, out var active);
 
         for (var i = 0; i < paths.Length; i++)
         {
@@ -297,13 +317,16 @@ public sealed class DisplayController : IDisplayController
                 continue;
 
             paths[i].flags &= ~Win32Ccd.DISPLAYCONFIG_PATH_ACTIVE;
-            matched = true;
         }
 
         if (!matched)
         {
             throw new InvalidOperationException(
                 $"No CCD path matched {deviceName}. The OS doesn't recognize this monitor source.");
+        }
+        if (!active)
+        {
+            return; // Detached since the caller looked; nothing to apply.
         }
 
         var flags = Win32Ccd.SDC_APPLY | Win32Ccd.SDC_USE_SUPPLIED_DISPLAY_CONFIG
@@ -317,11 +340,86 @@ public sealed class DisplayController : IDisplayController
         }
     }
 
+    /// <summary>
+    /// Throws if detaching <paramref name="deviceName"/> would disable the primary monitor
+    /// or leave no other active display. Fails closed when primary status can't be verified.
+    /// </summary>
+    private static void EnsureSafeToDetach(
+        string deviceName,
+        Win32Ccd.DISPLAYCONFIG_PATH_INFO[] paths,
+        Win32Ccd.DISPLAYCONFIG_MODE_INFO[] modes,
+        out bool matched,
+        out bool active)
+    {
+        matched = false;
+        active = false;
+        var otherActive = false;
+
+        foreach (var path in paths)
+        {
+            var sourceName = TryGetSourceGdiName(path.sourceInfo.adapterId, path.sourceInfo.id);
+            var isActive = (path.flags & Win32Ccd.DISPLAYCONFIG_PATH_ACTIVE) != 0;
+
+            if (!string.Equals(sourceName, deviceName, StringComparison.OrdinalIgnoreCase))
+            {
+                otherActive |= isActive && path.targetInfo.targetAvailable && !string.IsNullOrWhiteSpace(sourceName);
+                continue;
+            }
+
+            matched = true;
+            if (!isActive)
+                continue;
+
+            active = true;
+            var index = path.sourceInfo.modeInfoIdx;
+            if (index >= (uint)modes.Length || modes[index].infoType != ModeInfoTypeSource)
+            {
+                throw new InvalidOperationException(
+                    $"Can't confirm that {deviceName} is not the primary monitor, so it was left on. Try again.");
+            }
+
+            // DISPLAYCONFIG_SOURCE_MODE.position: x is at byte 12 of the union, y at byte 16.
+            var x = (int)(modes[index]._payload1 >> 32);
+            var y = unchecked((int)modes[index]._payload2);
+            if (x == 0 && y == 0)
+            {
+                throw PrimaryMonitorRefusal(deviceName);
+            }
+        }
+
+        if (!active)
+            return;
+
+        if (IsGdiPrimary(deviceName))
+        {
+            throw PrimaryMonitorRefusal(deviceName);
+        }
+        if (!otherActive)
+        {
+            throw new InvalidOperationException(
+                $"Refusing to disable {deviceName}: it is the only attached monitor.");
+        }
+    }
+
+    private static InvalidOperationException PrimaryMonitorRefusal(string deviceName) =>
+        new($"Refusing to disable the primary monitor ({deviceName}). Set a different monitor as primary first.");
+
+    private static bool IsGdiPrimary(string deviceName)
+    {
+        var device = NewDisplayDevice();
+        for (uint i = 0; Win32Display.EnumDisplayDevices(null, i, ref device, 0); i++)
+        {
+            if (string.Equals(device.DeviceName, deviceName, StringComparison.OrdinalIgnoreCase))
+            {
+                return (device.StateFlags & Win32Display.DISPLAY_DEVICE_PRIMARY_DEVICE) != 0;
+            }
+            device = NewDisplayDevice();
+        }
+        return false;
+    }
+
     private static (Win32Ccd.DISPLAYCONFIG_PATH_INFO[] paths, Win32Ccd.DISPLAYCONFIG_MODE_INFO[] modes) QueryAllPaths()
         => QueryPaths(Win32Ccd.QDC_ALL_PATHS);
-
-    private static (Win32Ccd.DISPLAYCONFIG_PATH_INFO[] paths, Win32Ccd.DISPLAYCONFIG_MODE_INFO[] modes) QueryDatabasePaths()
-        => QueryPaths(Win32Ccd.QDC_DATABASE_CURRENT);
 
     private static (Win32Ccd.DISPLAYCONFIG_PATH_INFO[] paths, Win32Ccd.DISPLAYCONFIG_MODE_INFO[] modes) QueryPaths(uint queryFlags)
     {
@@ -347,54 +445,6 @@ public sealed class DisplayController : IDisplayController
         if (modeCount != modes.Length) Array.Resize(ref modes, (int)modeCount);
 
         return (paths, modes);
-    }
-
-    /// <summary>
-    /// Attempts to re-attach via CCD using DATABASE_CURRENT topology, which often includes
-    /// valid mode bindings for detached monitors. Returns false when no matching persisted
-    /// path exists; throws only on hard apply failures.
-    /// </summary>
-    private static bool TryAttachWithCcdDatabase(string deviceName)
-    {
-        Win32Ccd.DISPLAYCONFIG_PATH_INFO[] paths;
-        Win32Ccd.DISPLAYCONFIG_MODE_INFO[] modes;
-        try
-        {
-            (paths, modes) = QueryDatabasePaths();
-        }
-        catch
-        {
-            // Some driver stacks reject QDC_DATABASE_CURRENT with ERROR_INVALID_PARAMETER.
-            // That's fine: we'll immediately fall back to ChangeDisplaySettingsEx-based attach.
-            return false;
-        }
-        var matched = false;
-
-        for (var i = 0; i < paths.Length; i++)
-        {
-            var sourceName = TryGetSourceGdiName(paths[i].sourceInfo.adapterId, paths[i].sourceInfo.id);
-            if (!string.Equals(sourceName, deviceName, StringComparison.OrdinalIgnoreCase))
-                continue;
-
-            paths[i].flags |= Win32Ccd.DISPLAYCONFIG_PATH_ACTIVE;
-            matched = true;
-        }
-
-        if (!matched)
-            return false;
-
-        var flags = Win32Ccd.SDC_APPLY | Win32Ccd.SDC_USE_SUPPLIED_DISPLAY_CONFIG
-                  | Win32Ccd.SDC_SAVE_TO_DATABASE | Win32Ccd.SDC_ALLOW_CHANGES;
-
-        var rc = Win32Ccd.SetDisplayConfig((uint)paths.Length, paths, (uint)modes.Length, modes, flags);
-        if (rc == Win32Ccd.ERROR_SUCCESS)
-            return true;
-
-        if (rc == 87 || rc == 1168)
-            return false;
-
-        throw new InvalidOperationException(
-            $"SetDisplayConfig failed with Win32 error {rc} ({DescribeWin32(rc)}).");
     }
 
     private static string? TryGetSourceGdiName(Win32Ccd.LUID adapterId, uint sourceId)
@@ -459,7 +509,8 @@ public sealed class DisplayController : IDisplayController
         if (!TryGetBestEnumeratedDevMode(deviceName, out var best))
             return;
 
-        if (!TryStageAttach(deviceName, ref best, out var stageCode))
+        // Enumerated modes carry no position; staging one would move the monitor to (0,0).
+        if (!TryStageAttach(deviceName, ref best, out var stageCode, includePosition: false))
         {
             _logger.LogDebug(
                 "Recommended resolution staging failed for {DeviceName}: {Result}", deviceName, DescribeDispChange(stageCode));
@@ -516,17 +567,20 @@ public sealed class DisplayController : IDisplayController
         }
     }
 
-    private static bool TryStageAttach(string deviceName, ref Win32Display.DEVMODE dm, out int stageCode)
+    private static bool TryStageAttach(
+        string deviceName, ref Win32Display.DEVMODE dm, out int stageCode, bool includePosition = true)
     {
+        var position = includePosition ? Win32Display.DM_POSITION : 0u;
+
         // Full fidelity attempt.
         stageCode = StageWithFields(deviceName, ref dm,
-            Win32Display.DM_POSITION | Win32Display.DM_PELSWIDTH | Win32Display.DM_PELSHEIGHT
+            position | Win32Display.DM_PELSWIDTH | Win32Display.DM_PELSHEIGHT
           | Win32Display.DM_BITSPERPEL | Win32Display.DM_DISPLAYFREQUENCY);
         if (stageCode == Win32Display.DISP_CHANGE_SUCCESSFUL) return true;
 
         // Drop frequency/BPP.
         stageCode = StageWithFields(deviceName, ref dm,
-            Win32Display.DM_POSITION | Win32Display.DM_PELSWIDTH | Win32Display.DM_PELSHEIGHT);
+            position | Win32Display.DM_PELSWIDTH | Win32Display.DM_PELSHEIGHT);
         if (stageCode == Win32Display.DISP_CHANGE_SUCCESSFUL) return true;
 
         // Last chance: geometry only (let Windows pick position).
@@ -581,7 +635,7 @@ public sealed class DisplayController : IDisplayController
         var candidates = new List<ModeCandidate>();
         var snapshots = new List<Win32Display.DEVMODE>();
 
-        for (var i = 0; i < 256; i++)
+        for (var i = 0; i < MaxEnumeratedModes; i++)
         {
             var d = NewDevMode();
             if (!Win32Display.EnumDisplaySettings(deviceName, i, ref d))

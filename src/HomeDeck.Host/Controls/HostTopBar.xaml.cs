@@ -73,6 +73,6 @@ public partial class HostTopBar : ContentView
     private async void OnConnectionPillTapped(object? sender, TappedEventArgs e)
     {
         var addresses = HostAddresses is { Count: > 0 } ? string.Join("\n", HostAddresses) : "None";
-        await Shell.Current.DisplayAlert("LAN Endpoints", $"Addresses:\n{addresses}", "OK");
+        await Shell.Current.DisplayAlertAsync("LAN Endpoints", $"Addresses:\n{addresses}", "OK");
     }
 }

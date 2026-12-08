@@ -27,7 +27,7 @@
                                 <Label Grid.Column="0" Text="⚡" FontSize="14" TextColor="{StaticResource Accent}" VerticalOptions="Center" />
                                 <VerticalStackLayout Grid.Column="1" Spacing="1">
                                     <Label Text="{Binding DisplayName}" FontSize="12" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
-                                    <Label Text="{Binding Id}" FontSize="9" FontFamily="GeistMono" TextColor="{StaticResource TextDim}" />
+                                    <Label Text="{Binding Id}" FontSize="9" TextColor="{StaticResource TextDim}" />
                                 </VerticalStackLayout>
                                 <Label Grid.Column="2" Text="›" FontSize="14" TextColor="{StaticResource TextFaint}" VerticalOptions="Center" />
                             </Grid>

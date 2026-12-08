@@ -5,14 +5,7 @@ namespace HomeDeck.Host.Controls;
 
 public partial class DeckTile : ContentView
 {
-    public static readonly BindableProperty SelectedButtonProperty =
-        BindableProperty.Create(nameof(SelectedButton), typeof(DeckButton), typeof(DeckTile), default(DeckButton), BindingMode.TwoWay);
-
-    public DeckButton SelectedButton
-    {
-        get => (DeckButton)GetValue(SelectedButtonProperty);
-        set => SetValue(SelectedButtonProperty, value);
-    }
+    private TileKind _kind;
 
     protected override void OnBindingContextChanged()
     {
@@ -24,6 +17,13 @@ public partial class DeckTile : ContentView
             return;
         }
 
+        if (Content is ContentView existing && _kind == button.Kind)
+        {
+            existing.BindingContext = button;
+            return;
+        }
+
+        _kind = button.Kind;
         ContentView tile = button.Kind switch
         {
             TileKind.Toggle  => new ToggleTile(),

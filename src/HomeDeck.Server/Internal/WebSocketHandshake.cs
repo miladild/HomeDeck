@@ -30,6 +30,13 @@ internal static class WebSocketHandshake
             return null;
         }
 
+        // Browsers always send Origin; native clients do not. Refuse web pages.
+        if (headers.ContainsKey("Origin"))
+        {
+            await WriteAsync(stream, "HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n", cancellationToken).ConfigureAwait(false);
+            return null;
+        }
+
         var accept = ComputeAccept(key);
         var response =
             "HTTP/1.1 101 Switching Protocols\r\n" +
@@ -38,7 +45,12 @@ internal static class WebSocketHandshake
             $"Sec-WebSocket-Accept: {accept}\r\n\r\n";
         await WriteAsync(stream, response, cancellationToken).ConfigureAwait(false);
 
-        return WebSocket.CreateFromStream(stream, isServer: true, subProtocol: null, keepAliveInterval: TimeSpan.FromSeconds(30));
+        return WebSocket.CreateFromStream(stream, new WebSocketCreationOptions
+        {
+            IsServer = true,
+            KeepAliveInterval = TimeSpan.FromSeconds(10),
+            KeepAliveTimeout = TimeSpan.FromSeconds(10),
+        });
     }
 
     private static async Task<Dictionary<string, string>?> ReadHeadersAsync(NetworkStream stream, CancellationToken cancellationToken)

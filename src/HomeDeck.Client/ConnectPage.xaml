@@ -23,7 +23,7 @@
             <Border BackgroundColor="#141417" Stroke="#1A1A1F" StrokeThickness="1" Padding="20">
                 <Border.StrokeShape><RoundRectangle CornerRadius="10" /></Border.StrokeShape>
                 <VerticalStackLayout Spacing="12">
-                    <Label Text="HOST URL" FontFamily="GeistMono" FontSize="10" TextColor="#5E5E66" />
+                    <Label Text="HOST URL" FontSize="10" TextColor="#5E5E66" />
                     <Entry Text="{Binding ServerUrl, Mode=TwoWay}"
                            Placeholder="ws://lan-ip:8910/"
                            TextColor="#ECECEF"
@@ -32,6 +32,7 @@
                            HeightRequest="42" />
                     <Button Text="Connect"
                             Clicked="OnConnectClicked"
+                            IsEnabled="{Binding CanConnect}"
                             BackgroundColor="#A07CFF"
                             TextColor="White"
                             HeightRequest="44"
@@ -43,7 +44,7 @@
         </VerticalStackLayout>
 
         <!-- Footer version badge -->
-        <Label Grid.Row="2" Text="HomeDeck Mobile v2.0" FontFamily="GeistMono" FontSize="10" TextColor="#5E5E66" HorizontalOptions="Center" Margin="0,0,0,10" />
+        <Label Grid.Row="2" Text="HomeDeck Mobile v2.0" FontSize="10" TextColor="#5E5E66" HorizontalOptions="Center" Margin="0,0,0,10" />
     </Grid>
 
 </ContentPage>

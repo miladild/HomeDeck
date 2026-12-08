@@ -25,7 +25,7 @@
                     HorizontalOptions="End" VerticalOptions="Start" Margin="6" Padding="5,2"
                     BackgroundColor="#66000000" StrokeThickness="0">
                 <Border.StrokeShape><RoundRectangle CornerRadius="4" /></Border.StrokeShape>
-                <Label Text="{Binding Badge}" FontFamily="GeistMono" FontSize="9" FontAttributes="Bold" TextColor="White" />
+                <Label Text="{Binding Badge}" FontSize="9" FontAttributes="Bold" TextColor="White" />
             </Border>
         </Grid>
     </Border>

@@ -1,9 +1,12 @@
+using HomeDeck.Core.Actions;
+using HomeDeck.Shared.Models;
+
 namespace HomeDeck.Core.Pages;
 
 /// <summary>
-/// Resolves a press from "page X button Y" into the configured actions and runs them.
+/// Runs the actions configured on a tile. Every action runs in order; the result is the first failure, or success.
 /// </summary>
 public interface IButtonPressHandler
 {
-    Task HandleAsync(string pageId, string buttonId, CancellationToken cancellationToken);
+    Task<ActionResult> HandleAsync(DeckButton button, CancellationToken cancellationToken);
 }

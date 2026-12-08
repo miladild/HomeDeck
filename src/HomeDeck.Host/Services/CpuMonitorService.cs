@@ -1,35 +1,23 @@
-using System.ComponentModel;
-using System.Runtime.CompilerServices;
+using HomeDeck.Platform.Windows.Diagnostics;
 
 namespace HomeDeck.Host.Services;
 
-public sealed class CpuMonitorService : INotifyPropertyChanged, IDisposable
+public sealed class CpuMonitorService(WindowActivity activity) : LiveService(activity)
 {
-    private readonly PeriodicTimer _timer = new(TimeSpan.FromSeconds(1));
-    private readonly Random _rng = new();
+    private readonly CpuSampler _sampler = new();
     private readonly List<float> _samples = new();
-
-    public event PropertyChangedEventHandler? PropertyChanged;
 
     public IReadOnlyList<float> Samples => _samples;
     public float Current { get; private set; }
 
-    public CpuMonitorService() => _ = RunAsync();
+    protected override TimeSpan NextDelay() => TimeSpan.FromSeconds(1);
 
-    private async Task RunAsync()
+    protected override void Tick()
     {
-        while (await _timer.WaitForNextTickAsync().ConfigureAwait(false))
-        {
-            Current = (float)(_rng.NextDouble() * 60 + 10);
-            _samples.Add(Current);
-            if (_samples.Count > 30) _samples.RemoveAt(0);
-            Raise(nameof(Samples));
-            Raise(nameof(Current));
-        }
+        if (_sampler.Sample() is not { } load) return;
+        Current = load;
+        _samples.Add(load);
+        if (_samples.Count > 30) _samples.RemoveAt(0);
+        Raise(nameof(Current));
     }
-
-    private void Raise([CallerMemberName] string? name = null)
-        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
-
-    public void Dispose() => _timer.Dispose();
 }

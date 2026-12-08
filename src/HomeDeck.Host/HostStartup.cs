@@ -1,5 +1,7 @@
 using HomeDeck.Core.Actions;
+using HomeDeck.Core.Pages;
 using HomeDeck.Server;
+using HomeDeck.Shared.Protocol;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace HomeDeck.Host;
@@ -25,7 +27,11 @@ internal static class HostStartup
             registry.Register(action);
         }
 
+        var deck = services.GetRequiredService<IDeckService>();
+        var connections = services.GetRequiredService<ConnectionManager>();
+        deck.Changed += (_, e) => _ = connections.BroadcastAsync(new PageMessage(e.Page), CancellationToken.None);
+
         var server = services.GetRequiredService<HomeDeckServer>();
-        await server.StartAsync(cancellationToken).ConfigureAwait(false);
+        await server.StartAsync(cancellationToken);
     }
 }

@@ -1,9 +1,20 @@
+using System.Net;
+
 namespace HomeDeck.Server;
 
 public sealed class HomeDeckServerOptions
 {
-    /// <summary>TCP port to listen on. Default 8910 (chosen because it's unlikely to clash).</summary>
+    /// <summary>TCP port to listen on. Default 8910 (chosen because it's unlikely to clash). 0 picks any free port.</summary>
     public int Port { get; set; } = 8910;
+
+    /// <summary>Local address to bind. Default is all IPv4 interfaces.</summary>
+    public IPAddress ListenAddress { get; set; } = IPAddress.Any;
+
+    /// <summary>Largest inbound message; anything bigger closes the connection.</summary>
+    public int MaxMessageBytes { get; set; } = 64 * 1024;
+
+    /// <summary>Time a peer has to complete the WebSocket handshake.</summary>
+    public TimeSpan HandshakeTimeout { get; set; } = TimeSpan.FromSeconds(5);
 
     /// <summary>Friendly name advertised to clients in the welcome message.</summary>
     public string ServerName { get; set; } = "HomeDeck";

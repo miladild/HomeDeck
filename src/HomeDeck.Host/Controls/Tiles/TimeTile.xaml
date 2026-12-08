@@ -8,7 +8,7 @@
     <Border Style="{StaticResource TileBase}" HeightRequest="110" WidthRequest="110">
         <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="2" Padding="10">
             <Label Text="LOCAL" Style="{StaticResource EyebrowLabel}" HorizontalOptions="Center" />
-            <Label x:Name="TimeLabel" FontFamily="GeistMono" FontSize="26" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" HorizontalOptions="Center" />
+            <Label x:Name="TimeLabel" FontSize="26" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" HorizontalOptions="Center" />
             <Label x:Name="DateLabel" Style="{StaticResource MonoLabel}" FontSize="10" HorizontalOptions="Center" />
         </VerticalStackLayout>
     </Border>

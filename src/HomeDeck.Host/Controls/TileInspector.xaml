@@ -30,8 +30,10 @@
 
                 <!-- Editor fields -->
                 <VerticalStackLayout Grid.Row="2" Spacing="14">
+                    <Label x:Name="ReadOnlyNote" Text="This view is generated. Its tiles are not editable." Style="{StaticResource MonoLabel}" IsVisible="False" />
+                    <VerticalStackLayout x:Name="Editor" Spacing="14">
                     <Label Text="Title" Style="{StaticResource EyebrowLabel}" />
-                    <Entry Text="{Binding SelectedButton.Title, Source={x:Reference Root}, Mode=TwoWay}" Style="{StaticResource HdEntry}" />
+                    <Entry x:Name="TitleEntry" Style="{StaticResource HdEntry}" Completed="OnTextCommitted" Unfocused="OnTextCommitted" />
 
                     <Label Text="Kind" Style="{StaticResource EyebrowLabel}" />
                     <HorizontalStackLayout Spacing="8">
@@ -41,11 +43,13 @@
                     </HorizontalStackLayout>
 
                     <Label Text="Color (Hex)" Style="{StaticResource EyebrowLabel}" />
-                    <Entry Text="{Binding SelectedButton.Color, Source={x:Reference Root}, Mode=TwoWay}" Style="{StaticResource HdEntry}" Placeholder="#A07CFF" />
+                    <Entry x:Name="ColorEntry" Style="{StaticResource HdEntry}" Placeholder="#A07CFF" Completed="OnTextCommitted" Unfocused="OnTextCommitted" />
+                    <Label x:Name="ColorError" Style="{StaticResource MonoLabel}" TextColor="#E5484D" IsVisible="False" />
 
                     <!-- Action Selector Field -->
                     <Label Text="Action" Style="{StaticResource EyebrowLabel}" />
                     <Button Style="{StaticResource SecondaryButton}" Text="Configure Action..." Clicked="OnConfigureActionClicked" />
+                    </VerticalStackLayout>
                 </VerticalStackLayout>
 
             </Grid>

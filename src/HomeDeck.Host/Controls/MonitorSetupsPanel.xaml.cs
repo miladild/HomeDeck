@@ -10,54 +10,73 @@ public partial class MonitorSetupsPanel : ContentView
     public MonitorSetupsPanel()
     {
         InitializeComponent();
+        Loaded += (_, _) => { if (IsVisible) Subscribe(); };
+        Unloaded += (_, _) => Unsubscribe();
     }
 
     public void Show(ServerStatusViewModel vm)
     {
         _vm = vm;
+        Subscribe();
         Reload();
         IsVisible = true;
     }
 
+    /// <summary>While the panel is visible, the monitor list follows the deck. The view model raises it on the UI thread.</summary>
+    private void Subscribe()
+    {
+        Unsubscribe();
+        if (_vm is not null) _vm.DeckChanged += OnDeckChanged;
+    }
+
+    private void Unsubscribe()
+    {
+        if (_vm is not null) _vm.DeckChanged -= OnDeckChanged;
+    }
+
+    private void OnDeckChanged(object? sender, EventArgs e) => Reload();
+
     private void Reload()
     {
         if (_vm is null) return;
-        MonitorsList.ItemsSource = _vm.Monitors.ToList();
-        SetupsList.ItemsSource = _vm.SetupItems.ToList();
-    }
-
-    private void OnCloseClicked(object? sender, EventArgs e) => IsVisible = false;
-
-    private void OnMonitorToggleClicked(object? sender, EventArgs e)
-    {
-        if (_vm is null) return;
-        if (sender is Button btn && btn.BindingContext is MonitorInfo monitor)
+        try
         {
-            var displays = IPlatformApplication.Current?.Services
-                .GetService<IDisplayController>();
-            if (displays is not null)
-            {
-                displays.ToggleMonitor(monitor.DeviceName);
-                _vm.Refresh();
-                Reload();
-            }
+            MonitorsList.ItemsSource = _vm.Monitors.ToList();
+            SetupsList.ItemsSource = _vm.SetupItems;
+            StatusLabel.Text = _vm.StatusMessage;
+        }
+        catch (Exception ex)
+        {
+            // Reached from event handlers: a locked setup file or a failed display query is shown, not thrown.
+            StatusLabel.Text = $"Could not refresh the monitor list: {ex.Message}";
         }
     }
 
-    private void OnApplySetupClicked(object? sender, EventArgs e)
+    private void OnCloseClicked(object? sender, EventArgs e)
+    {
+        Unsubscribe();
+        IsVisible = false;
+    }
+
+    private async void OnMonitorToggleClicked(object? sender, EventArgs e)
     {
         if (_vm is null) return;
-        if (sender is Button btn && btn.BindingContext is MonitorSetupItem item)
+        if (sender is Button { BindingContext: MonitorInfo monitor })
         {
-            _ = ApplyAsync(item.Id);
+            // "Turn off" is drawn for an attached monitor, so the click asks for the opposite state.
+            await _vm.SetMonitorAsync(monitor.DeviceName, enable: !monitor.IsAttached);
+            Reload();
         }
     }
 
-    private async Task ApplyAsync(string setupId)
+    private async void OnApplySetupClicked(object? sender, EventArgs e)
     {
         if (_vm is null) return;
-        await _vm.ApplySetupAsync(setupId).ConfigureAwait(false);
-        MainThread.BeginInvokeOnMainThread(Reload);
+        if (sender is Button { BindingContext: MonitorSetupItem item })
+        {
+            await _vm.ApplySetupAsync(item.Id);
+            Reload();
+        }
     }
 
     private async void OnRenameSetupClicked(object? sender, EventArgs e)
@@ -70,8 +89,8 @@ public partial class MonitorSetupsPanel : ContentView
             var name = await page.DisplayPromptAsync("Rename Setup", "New name:", "Rename", "Cancel", item.Name);
             if (!string.IsNullOrWhiteSpace(name))
             {
-                await _vm.RenameSetupAsync(item.Id, name).ConfigureAwait(false);
-                MainThread.BeginInvokeOnMainThread(Reload);
+                await _vm.RenameSetupAsync(item.Id, name);
+                Reload();
             }
         }
     }
@@ -86,8 +105,8 @@ public partial class MonitorSetupsPanel : ContentView
             var ok = await page.DisplayAlertAsync("Delete Setup", $"Delete '{item.Name}'?", "Delete", "Cancel");
             if (ok)
             {
-                await _vm.DeleteSetupAsync(item.Id).ConfigureAwait(false);
-                MainThread.BeginInvokeOnMainThread(Reload);
+                await _vm.DeleteSetupAsync(item.Id);
+                Reload();
             }
         }
     }
@@ -97,9 +116,8 @@ public partial class MonitorSetupsPanel : ContentView
         if (_vm is null) return;
         var name = SetupNameEntry.Text?.Trim();
         if (string.IsNullOrWhiteSpace(name)) return;
-        _vm.SetupDraftName = name;
-        await _vm.SaveSetupAsync().ConfigureAwait(false);
+        await _vm.SaveSetupAsync(name);
         SetupNameEntry.Text = string.Empty;
-        MainThread.BeginInvokeOnMainThread(Reload);
+        Reload();
     }
 }

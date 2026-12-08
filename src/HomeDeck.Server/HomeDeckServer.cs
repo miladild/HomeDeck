@@ -34,13 +34,17 @@ public sealed class HomeDeckServer : IHostedService, IAsyncDisposable
         _logger = logger;
     }
 
+    /// <summary>Port actually bound after <see cref="StartAsync"/>; 0 before.</summary>
+    public int BoundPort { get; private set; }
+
     public Task StartAsync(CancellationToken cancellationToken)
     {
-        _listener = new TcpListener(IPAddress.Any, _options.Port);
-        _listener.Start();
+        _listener = new TcpListener(_options.ListenAddress, _options.Port);
+        _listener.Start(); // throws when the port is taken; the host shows it
+        BoundPort = ((IPEndPoint)_listener.LocalEndpoint).Port;
         _cts = new CancellationTokenSource();
         _acceptLoop = Task.Run(() => AcceptLoopAsync(_cts.Token), CancellationToken.None);
-        _logger.LogInformation("HomeDeck server listening on port {Port}", _options.Port);
+        _logger.LogInformation("HomeDeck server listening on port {Port}", BoundPort);
         return Task.CompletedTask;
     }
 
@@ -86,6 +90,10 @@ public sealed class HomeDeckServer : IHostedService, IAsyncDisposable
             {
                 break;
             }
+            catch (Exception) when (cancellationToken.IsCancellationRequested)
+            {
+                break;
+            }
             catch (Exception ex)
             {
                 _logger.LogWarning(ex, "Accept failed");
@@ -101,14 +109,24 @@ public sealed class HomeDeckServer : IHostedService, IAsyncDisposable
         HomeDeckConnection? connection = null;
         try
         {
-            var socket = await WebSocketHandshake.AcceptAsync(tcp, cancellationToken).ConfigureAwait(false);
-            if (socket is null)
+            if (tcp.Client.RemoteEndPoint is not IPEndPoint peer || !PeerAddressFilter.IsAllowed(peer.Address))
             {
-                tcp.Dispose();
+                _logger.LogWarning("Refused non-local peer {Peer}", tcp.Client.RemoteEndPoint);
                 return;
             }
 
-            connection = new HomeDeckConnection(socket, _logger);
+            WebSocket? socket;
+            using (var handshake = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+            {
+                handshake.CancelAfter(_options.HandshakeTimeout);
+                socket = await WebSocketHandshake.AcceptAsync(tcp, handshake.Token).ConfigureAwait(false);
+            }
+            if (socket is null)
+            {
+                return;
+            }
+
+            connection = new HomeDeckConnection(socket, _logger, _options.MaxMessageBytes);
             _connections.Add(connection);
             await _handler.OnConnectedAsync(connection, cancellationToken).ConfigureAwait(false);
 

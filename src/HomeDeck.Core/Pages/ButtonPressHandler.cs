@@ -1,38 +1,38 @@
 using HomeDeck.Core.Actions;
+using HomeDeck.Shared.Models;
 using Microsoft.Extensions.Logging;
 
 namespace HomeDeck.Core.Pages;
 
 public sealed class ButtonPressHandler : IButtonPressHandler
 {
-    private readonly IPageRepository _pages;
     private readonly IActionInvoker _invoker;
     private readonly ILogger<ButtonPressHandler> _logger;
 
-    public ButtonPressHandler(IPageRepository pages, IActionInvoker invoker, ILogger<ButtonPressHandler> logger)
+    public ButtonPressHandler(IActionInvoker invoker, ILogger<ButtonPressHandler> logger)
     {
-        _pages = pages;
         _invoker = invoker;
         _logger = logger;
     }
 
-    public async Task HandleAsync(string pageId, string buttonId, CancellationToken cancellationToken)
+    public async Task<ActionResult> HandleAsync(DeckButton button, CancellationToken cancellationToken)
     {
-        var button = await _pages.FindButtonAsync(pageId, buttonId, cancellationToken).ConfigureAwait(false);
-        if (button is null)
-        {
-            _logger.LogWarning("Press for unknown button {ButtonId} on page {PageId}", buttonId, pageId);
-            return;
-        }
+        ArgumentNullException.ThrowIfNull(button);
 
+        ActionResult? firstFailure = null;
         foreach (var invocation in button.OnPress)
         {
             var result = await _invoker.InvokeAsync(invocation, cancellationToken).ConfigureAwait(false);
-            if (!result.Success)
+            if (result.Success)
             {
-                _logger.LogWarning("Action {ActionId} failed for button {ButtonId}: {Message}",
-                    invocation.ActionId, buttonId, result.Message);
+                continue;
             }
+
+            _logger.LogWarning("Action {ActionId} failed for tile {ButtonId}: {Message}",
+                invocation.ActionId, button.Id, result.Message);
+            firstFailure ??= result;
         }
+
+        return firstFailure ?? ActionResult.Ok();
     }
 }

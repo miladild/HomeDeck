@@ -12,28 +12,33 @@ public partial class LiveCpuTile : ContentView
     {
         InitializeComponent();
         Sparkline.Drawable = _drawable;
+        Loaded += (_, _) => Subscribe();
+        Unloaded += (_, _) => Unsubscribe();
     }
 
     protected override void OnHandlerChanged()
     {
         base.OnHandlerChanged();
-        if (Handler is not null)
-        {
-            _cpu = IPlatformApplication.Current?.Services.GetService<CpuMonitorService>();
-            if (_cpu is not null)
-            {
-                _cpu.PropertyChanged += OnCpuChanged;
-                Refresh();
-            }
-        }
-        else
-        {
-            if (_cpu is not null) _cpu.PropertyChanged -= OnCpuChanged;
-        }
+        if (Handler is null) Unsubscribe();
+        else Subscribe();
+    }
+
+    private void Subscribe()
+    {
+        _cpu ??= IPlatformApplication.Current?.Services.GetService<CpuMonitorService>();
+        if (_cpu is null) return;
+        _cpu.PropertyChanged -= OnCpuChanged;
+        _cpu.PropertyChanged += OnCpuChanged;
+        Refresh();
+    }
+
+    private void Unsubscribe()
+    {
+        if (_cpu is not null) _cpu.PropertyChanged -= OnCpuChanged;
     }
 
     private void OnCpuChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
-        => MainThread.BeginInvokeOnMainThread(Refresh);
+        => Refresh();
 
     private void Refresh()
     {

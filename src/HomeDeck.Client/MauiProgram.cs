@@ -1,4 +1,4 @@
-﻿using HomeDeck.Client.Networking;
+﻿using HomeDeck.Core.Client;
 using HomeDeck.Client.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;

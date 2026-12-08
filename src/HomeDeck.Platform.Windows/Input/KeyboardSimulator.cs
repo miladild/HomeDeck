@@ -60,11 +60,18 @@ public sealed class KeyboardSimulator : IKeyboardSimulator
                 ki = new Win32Input.KEYBDINPUT
                 {
                     wVk = (ushort)key,
-                    dwFlags = keyUp ? Win32Input.KEYEVENTF_KEYUP : 0,
+                    dwFlags = (keyUp ? Win32Input.KEYEVENTF_KEYUP : 0)
+                        | (IsExtendedKey(key) ? Win32Input.KEYEVENTF_EXTENDEDKEY : 0),
                 },
             },
         };
     }
+
+    // Without this flag Windows reads these as their numeric-keypad twins.
+    private static bool IsExtendedKey(VirtualKey key) => key is
+        VirtualKey.Left or VirtualKey.Up or VirtualKey.Right or VirtualKey.Down
+        or VirtualKey.Home or VirtualKey.End or VirtualKey.PageUp or VirtualKey.PageDown
+        or VirtualKey.Insert or VirtualKey.Delete or VirtualKey.LWin or VirtualKey.RWin;
 
     private static void Send(Span<Win32Input.INPUT> inputs)
     {

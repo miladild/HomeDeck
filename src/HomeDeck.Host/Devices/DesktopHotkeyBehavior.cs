@@ -1,7 +1,6 @@
 using System.Runtime.InteropServices;
 using HomeDeck.Core.Devices.Input;
 using Microsoft.Maui.ApplicationModel;
-using MauiApplication = Microsoft.Maui.Controls.Application;
 using NativeWindow = Microsoft.UI.Xaml.Window;
 using WinRT.Interop;
 
@@ -11,10 +10,18 @@ public sealed class DesktopHotkeyBehavior : IDesktopHotkeyBehavior
 {
     private const int SW_RESTORE = 9;
     private volatile bool _shouldRestore;
+    private IntPtr _hwnd;
+
+    /// <summary>Caches the native handle. Call on the UI thread; actions run off it.</summary>
+    public void Attach(Microsoft.Maui.Controls.Window window)
+    {
+        if (window.Handler?.PlatformView is NativeWindow native)
+            _hwnd = WindowNative.GetWindowHandle(native);
+    }
 
     public void CaptureBeforeDesktopHotkey()
     {
-        var hwnd = TryGetMainWindowHandle();
+        var hwnd = _hwnd;
         if (hwnd == IntPtr.Zero)
         {
             _shouldRestore = false;
@@ -34,26 +41,12 @@ public sealed class DesktopHotkeyBehavior : IDesktopHotkeyBehavior
             await Task.Delay(180).ConfigureAwait(false);
             MainThread.BeginInvokeOnMainThread(() =>
             {
-                var hwnd = TryGetMainWindowHandle();
+                var hwnd = _hwnd;
                 if (hwnd == IntPtr.Zero) return;
                 ShowWindow(hwnd, SW_RESTORE);
                 SetForegroundWindow(hwnd);
             });
         });
-    }
-
-    private static IntPtr TryGetMainWindowHandle()
-    {
-        try
-        {
-            var mauiWindow = MauiApplication.Current?.Windows.FirstOrDefault();
-            if (mauiWindow?.Handler?.PlatformView is NativeWindow native)
-                return WindowNative.GetWindowHandle(native);
-        }
-        catch
-        {
-        }
-        return IntPtr.Zero;
     }
 
     [DllImport("user32.dll")]

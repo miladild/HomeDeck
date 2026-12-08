@@ -1,12 +1,13 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime.CompilerServices;
+using HomeDeck.Core.Actions;
 using HomeDeck.Core.Devices.Display;
 using HomeDeck.Core.Pages;
 using HomeDeck.Shared.Models;
-using HomeDeck.Shared.Protocol;
 using HomeDeck.Server;
 using Microsoft.Extensions.Options;
 using Microsoft.Maui.ApplicationModel;
@@ -24,139 +25,208 @@ public sealed class ServerStatusViewModel : INotifyPropertyChanged
     private readonly ConnectionManager _connections;
     private readonly IDisplayController _displays;
     private readonly IMonitorSetupStore _setups;
-    private readonly IMonitorAliasStore _aliases;
     private readonly IPageRepository _pages;
-    private readonly IPageNavigationStack _nav;
-    private readonly IButtonPressHandler _press;
+    private readonly IDeckService _deck;
+    private readonly SemaphoreSlim _editLock = new(1, 1);
+    private int _refreshVersion;
+    private string? _startupError;
+    private string? _message;
 
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    /// <summary>Raised on the UI thread after the deck changed, so an open monitor panel can reload.</summary>
+    public event EventHandler? DeckChanged;
 
     public ServerStatusViewModel(
         IOptions<HomeDeckServerOptions> options,
         ConnectionManager connections,
         IDisplayController displays,
         IMonitorSetupStore setups,
-        IMonitorAliasStore aliases,
         IPageRepository pages,
-        IPageNavigationStack nav,
-        IButtonPressHandler press)
+        IDeckService deck)
     {
         _options = options.Value;
         _connections = connections;
         _displays = displays;
         _setups = setups;
-        _aliases = aliases;
         _pages = pages;
-        _nav = nav;
-        _press = press;
+        _deck = deck;
+        LocalAddresses = ReadLocalAddresses();
         _connections.ConnectionsChanged += OnConnectionsChanged;
-        Refresh();
+        _deck.Changed += (_, _) => MainThread.BeginInvokeOnMainThread(() =>
+        {
+            _ = RefreshAsync();
+            DeckChanged?.Invoke(this, EventArgs.Empty);
+        });
+        NetworkChange.NetworkAddressChanged += OnNetworkAddressChanged;
     }
 
     public string ServerName => _options.ServerName;
     public int Port => _options.Port;
-    public string ListeningOn => $"ws://0.0.0.0:{Port}/  (any interface)";
-
-    public IReadOnlyList<string> LocalAddresses => GetLocalIPv4Addresses()
-        .Select(ip => $"ws://{ip}:{Port}/")
-        .ToArray();
-
+    public IReadOnlyList<string> LocalAddresses { get; private set; }
+    public string PrimaryHostAddress => LocalAddresses.Count > 0 ? LocalAddresses[0] : $"ws://127.0.0.1:{Port}/";
     public int ConnectedClients => _connections.Count;
 
+    public bool ServerFailed => _startupError is not null;
+    public bool ServerOk => _startupError is null;
+    public string StatusMessage => _startupError ?? _message ?? string.Empty;
+
+    /// <summary>Enumerates the displays, so only call it when the monitor panel needs them.</summary>
     public IReadOnlyList<MonitorInfo> Monitors => _displays.ListMonitors();
-    public IReadOnlyList<DeckButton> Buttons { get; private set; } = Array.Empty<DeckButton>();
+
+    public ObservableCollection<DeckButton> Buttons { get; } = new();
     public IReadOnlyList<DeckPage> Pages { get; private set; } = Array.Empty<DeckPage>();
-    private DeckPage _activePage = null!;
-    private bool _navigating;
-    public DeckPage ActivePage
+
+    private DeckPage? _activePage;
+    public DeckPage? ActivePage
     {
         get => _activePage;
         set
         {
-            if (value is null || _navigating || ReferenceEquals(_activePage, value)) return;
-            _navigating = true;
-            try
-            {
-                _nav.OpenPageAsync(value.Id, CancellationToken.None).GetAwaiter().GetResult();
-                Refresh();
-            }
-            finally
-            {
-                _navigating = false;
-            }
+            if (value is null || value.Id == _activePage?.Id) return;
+            _ = OpenPageAsync(value.Id);
         }
     }
-    public Profile ActiveProfile { get; private set; } = new Profile("default", "Default Profile");
-    public IReadOnlyList<Profile> Profiles { get; private set; } = new[] { new Profile("default", "Default Profile") };
+
+    public bool CanEditTiles => _activePage?.Id != MonitorSetupsPageFactory.PageId;
+    public Profile ActiveProfile { get; } = new Profile("default", "Default Profile");
+    public IReadOnlyList<Profile> Profiles { get; } = new[] { new Profile("default", "Default Profile") };
+
     private DeckButton? _selectedButton;
     public DeckButton? SelectedButton
     {
         get => _selectedButton;
-        set { if (_selectedButton != value) { _selectedButton = value; Raise(); } }
+        set { if (!ReferenceEquals(_selectedButton, value)) { _selectedButton = value; Raise(); } }
     }
+
     private bool _editing;
     public bool Editing
     {
         get => _editing;
         set { if (_editing != value) { _editing = value; Raise(); } }
     }
-    public string PrimaryHostAddress => LocalAddresses.FirstOrDefault() ?? "ws://127.0.0.1:8910/";
+
     public IList<ClientInfo> Clients => Array.Empty<ClientInfo>();
+    public int Columns => _activePage?.Columns ?? 4;
 
-    public string CurrentPageName { get; private set; } = "Home";
-    public IReadOnlyList<MonitorSetupItem> SetupItems { get; private set; } = Array.Empty<MonitorSetupItem>();
-    private string _setupDraftName = string.Empty;
-    public string SetupDraftName
+    public IReadOnlyList<MonitorSetupItem> SetupItems => _setups.GetAll()
+        .OrderByDescending(s => s.CreatedAtUtc)
+        .Select(s => new MonitorSetupItem(
+            s.Id,
+            s.Name,
+            s.Entries.Count(e => e.IsEnabled),
+            s.Entries.Count,
+            s.CreatedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")))
+        .ToArray();
+
+    public void ReportStartupFailure(string message)
     {
-        get => _setupDraftName;
-        set { if (_setupDraftName != value) { _setupDraftName = value; Raise(); } }
+        _startupError = $"Server did not start on port {Port}: {message}";
+        Raise(nameof(StatusMessage));
+        Raise(nameof(ServerFailed));
+        Raise(nameof(ServerOk));
     }
-    public int Columns => 4;
 
-    public void Refresh()
+    private void Report(string? message)
     {
-        var page = _pages.GetActiveAsync(CancellationToken.None).GetAwaiter().GetResult();
-        _activePage = page;
-        CurrentPageName = page.Name;
-        Buttons = page.Buttons.OrderBy(b => b.Row).ThenBy(b => b.Column).ToArray();
-        Pages = _pages.GetAllAsync(CancellationToken.None).GetAwaiter().GetResult().ToArray();
-        SetupItems = _setups.GetAll()
-            .OrderByDescending(s => s.CreatedAtUtc)
-            .Select(s => new MonitorSetupItem(
-                s.Id,
-                s.Name,
-                s.Entries.Count(e => e.IsEnabled),
-                s.Entries.Count,
-                s.CreatedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")))
-            .ToArray();
-        Raise(nameof(ConnectedClients));
-        Raise(nameof(Monitors));
-        Raise(nameof(LocalAddresses));
-        Raise(nameof(Buttons));
-        Raise(nameof(Pages));
+        _message = message;
+        Raise(nameof(StatusMessage));
+    }
+
+    public Task RefreshAsync() => GuardAsync(async () =>
+    {
+        var version = ++_refreshVersion;
+        var page = await _deck.GetCurrentPageAsync(CancellationToken.None);
+        var pages = await _pages.GetAllAsync(CancellationToken.None);
+        if (version != _refreshVersion) return; // A newer refresh wins.
+
+        if (!Pages.SequenceEqual(pages))
+        {
+            Pages = pages.ToArray();
+            Raise(nameof(Pages));
+        }
+
+        var selectedId = _activePage?.Id == page.Id ? _selectedButton?.Id : null;
+        _activePage = Pages.FirstOrDefault(p => p.Id == page.Id) ?? page;
         Raise(nameof(ActivePage));
-        Raise(nameof(CurrentPageName));
-        Raise(nameof(SetupItems));
-    }
+        Raise(nameof(Columns));
+        Raise(nameof(CanEditTiles));
+        DeckButtonSync.Apply(Buttons, page.Buttons.OrderBy(b => b.Row).ThenBy(b => b.Column).ToArray());
+        SelectedButton = selectedId is null ? null : Buttons.FirstOrDefault(b => b.Id == selectedId);
+    });
 
-    public async Task PressAsync(DeckButton button)
+    public Task PressAsync(DeckButton button) => GuardAsync(async () =>
     {
-        var page = await _pages.GetActiveAsync(CancellationToken.None).ConfigureAwait(false);
-        await _press.HandleAsync(page.Id, button.Id, CancellationToken.None).ConfigureAwait(false);
-        await RebuildAndBroadcastPageAsync().ConfigureAwait(false);
-    }
+        var result = await _deck.PressAsync(button.Id, CancellationToken.None);
+        Report(result.Success ? null : result.Message ?? "Action failed.");
+    });
 
-    public async Task OpenPageAsync(string pageId)
+    public Task OpenPageAsync(string pageId) => GuardAsync(async () =>
     {
-        await _nav.OpenPageAsync(pageId, CancellationToken.None).ConfigureAwait(false);
-        await RebuildAndBroadcastPageAsync().ConfigureAwait(false);
+        var result = await _deck.OpenPageAsync(pageId, CancellationToken.None);
+        Report(result.Success ? null : result.Message ?? "Could not open the page.");
+    });
+
+    /// <summary>Persists the title, color, kind and actions that differ between the two snapshots.</summary>
+    public Task SaveTileAsync(DeckButton original, DeckButton updated) => GuardAsync(async () =>
+    {
+        await _editLock.WaitAsync();
+        try
+        {
+            var pages = await _pages.GetAllAsync(CancellationToken.None);
+            var page = pages.FirstOrDefault(p => p.Buttons.Any(b => b.Id == original.Id && DeckButtonSync.LooksSame(b, original)))
+                ?? pages.FirstOrDefault(p => p.Id == _activePage?.Id && p.Buttons.Any(b => b.Id == original.Id));
+            if (page is null)
+            {
+                Report("This tile is generated and cannot be edited.");
+                return;
+            }
+
+            var buttons = page.Buttons.Select(b => b.Id != original.Id ? b : b with
+            {
+                Title = updated.Title != original.Title ? updated.Title : b.Title,
+                Color = updated.Color != original.Color ? updated.Color : b.Color,
+                Kind = updated.Kind != original.Kind ? updated.Kind : b.Kind,
+                OnPress = ReferenceEquals(updated.OnPress, original.OnPress) ? b.OnPress : updated.OnPress,
+            }).ToArray();
+            await _pages.SaveAsync(page with { Buttons = buttons }, CancellationToken.None);
+            Report(null);
+            await _deck.NotifyChangedAsync(CancellationToken.None);
+        }
+        finally
+        {
+            _editLock.Release();
+        }
+    });
+
+    public Task AssignActionAsync(IAction action)
+    {
+        if (SelectedButton is not { } button) return Task.CompletedTask;
+        if (!CanEditTiles)
+        {
+            Report("This tile is generated and cannot be edited.");
+            return Task.CompletedTask;
+        }
+        if (action.Id is not ("homedeck.page.back" or "homedeck.display.setup.save"
+            or "homedeck.view.open.home" or "homedeck.view.open.monitorSetups"))
+        {
+            Report($"'{action.DisplayName}' needs parameters and is not editable yet.");
+            return Task.CompletedTask;
+        }
+        var invocation = new ActionInvocation(action.Id, new Dictionary<string, string?>());
+        return SaveTileAsync(button, button with { OnPress = new[] { invocation } });
     }
 
-    public async Task AddSubpageAsync(string pageName)
+    public Task AddSubpageAsync(string pageName) => GuardAsync(async () =>
     {
         if (string.IsNullOrWhiteSpace(pageName)) return;
-        var current = await _pages.GetActiveAsync(CancellationToken.None).ConfigureAwait(false);
-        var all = await _pages.GetAllAsync(CancellationToken.None).ConfigureAwait(false);
+        if (!CanEditTiles)
+        {
+            // The repository's active page is hidden behind the monitor view, so a new tile would land on a page nobody sees.
+            Report("Leave the monitor view to add a page.");
+            return;
+        }
+        var current = await _pages.GetActiveAsync(CancellationToken.None);
         var newPageId = $"page-{Guid.NewGuid():N}";
 
         var subPage = new DeckPage(
@@ -180,12 +250,13 @@ public sealed class ServerStatusViewModel : INotifyPropertyChanged
                         new ActionInvocation("homedeck.page.back", new Dictionary<string, string?>())
                     })
             });
-        await _pages.SaveAsync(subPage, CancellationToken.None).ConfigureAwait(false);
+        await _pages.SaveAsync(subPage, CancellationToken.None);
 
+        var (column, row) = FirstFreeSlot(current);
         var openButton = new DeckButton(
             Id: $"open-{newPageId}",
-            Column: current.Buttons.Count % current.Columns,
-            Row: current.Buttons.Count / current.Columns,
+            Column: column,
+            Row: row,
             Title: pageName.Trim(),
             Icon: "📄",
             Color: "#0078D4",
@@ -195,78 +266,111 @@ public sealed class ServerStatusViewModel : INotifyPropertyChanged
             {
                 new ActionInvocation("homedeck.page.open", new Dictionary<string, string?> { ["pageId"] = newPageId })
             });
-        var updatedCurrent = current with { Buttons = current.Buttons.Concat(new[] { openButton }).ToArray() };
-        await _pages.SaveAsync(updatedCurrent, CancellationToken.None).ConfigureAwait(false);
-        await RebuildAndBroadcastPageAsync().ConfigureAwait(false);
-    }
-
-    public async Task SaveSetupAsync()
-    {
-        _setups.SaveCurrent(SetupDraftName, _displays.ListMonitors());
-        SetupDraftName = string.Empty;
-        await RebuildAndBroadcastPageAsync().ConfigureAwait(false);
-    }
-
-    public async Task ApplySetupAsync(string setupId)
-    {
-        var setup = _setups.GetById(setupId);
-        if (setup is null) return;
-
-        var current = _displays.ListMonitors().ToDictionary(m => m.DeviceName, StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in setup.Entries.Where(e => e.IsEnabled))
+        var updatedCurrent = current with
         {
-            if (current.TryGetValue(entry.DeviceName, out var monitor) && !monitor.IsAttached)
-                _displays.EnableMonitor(entry.DeviceName);
-        }
-        current = _displays.ListMonitors().ToDictionary(m => m.DeviceName, StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in setup.Entries.Where(e => !e.IsEnabled))
+            Rows = Math.Max(current.Rows, row + 1),
+            Buttons = current.Buttons.Append(openButton).ToArray(),
+        };
+        await _pages.SaveAsync(updatedCurrent, CancellationToken.None);
+        await _deck.NotifyChangedAsync(CancellationToken.None);
+    });
+
+    private static (int Column, int Row) FirstFreeSlot(DeckPage page)
+    {
+        var columns = Math.Max(1, page.Columns);
+        for (var index = 0; ; index++)
         {
-            if (current.TryGetValue(entry.DeviceName, out var monitor) && monitor.IsAttached)
-                _displays.DisableMonitor(entry.DeviceName);
+            var (column, row) = (index % columns, index / columns);
+            if (!page.Buttons.Any(b => b.Row == row && column >= b.Column && column < b.Column + Math.Max(1, b.Span)))
+                return (column, row);
         }
-        await RebuildAndBroadcastPageAsync().ConfigureAwait(false);
     }
 
-    public async Task RenameSetupAsync(string setupId, string newName)
+    /// <summary>Turns the monitor on or off as the row's label asked, so a stale label can never flip it the other way.</summary>
+    public Task SetMonitorAsync(string deviceName, bool enable) => ChangeMonitorsAsync(() =>
+    {
+        if (enable) _displays.EnableMonitor(deviceName);
+        else _displays.DisableMonitor(deviceName);
+        return null;
+    });
+
+    public Task ApplySetupAsync(string setupId) => ChangeMonitorsAsync(() =>
+    {
+        if (_setups.GetById(setupId) is not { } setup) return "Setup not found.";
+        var result = MonitorSetupApplier.Apply(_displays, setup);
+        return result.Success ? null : result.Message;
+    });
+
+    /// <summary>Runs a display change off the UI thread; a refusal is shown, never thrown.</summary>
+    private Task ChangeMonitorsAsync(Func<string?> change) => GuardAsync(async () =>
+    {
+        string? refusal;
+        try
+        {
+            refusal = await Task.Run(change);
+        }
+        catch (Exception ex)
+        {
+            refusal = ex.Message;
+        }
+        Report(refusal);
+        await _deck.NotifyChangedAsync(CancellationToken.None);
+    });
+
+    public Task SaveSetupAsync(string name) => GuardAsync(async () =>
+    {
+        _setups.SaveCurrent(name, _displays.ListMonitors());
+        await _deck.NotifyChangedAsync(CancellationToken.None);
+    });
+
+    public Task RenameSetupAsync(string setupId, string newName) => GuardAsync(async () =>
     {
         if (_setups.Rename(setupId, newName))
-            await RebuildAndBroadcastPageAsync().ConfigureAwait(false);
-    }
+            await _deck.NotifyChangedAsync(CancellationToken.None);
+    });
 
-    public async Task DeleteSetupAsync(string setupId)
+    public Task DeleteSetupAsync(string setupId) => GuardAsync(async () =>
     {
         if (_setups.Delete(setupId))
-            await RebuildAndBroadcastPageAsync().ConfigureAwait(false);
-    }
+            await _deck.NotifyChangedAsync(CancellationToken.None);
+    });
 
-    public bool IsMonitorButton(DeckButton button)
-        => button.OnPress.Any(a => string.Equals(a.ActionId, "homedeck.display.toggle", StringComparison.Ordinal));
-
-    public async Task RenameMonitorButtonAsync(DeckButton button, string? newName)
+    private async Task GuardAsync(Func<Task> work)
     {
-        if (button is null) return;
-        var invocation = button.OnPress.FirstOrDefault(a => string.Equals(a.ActionId, "homedeck.display.toggle", StringComparison.Ordinal));
-        if (invocation is null) return;
-        if (!invocation.Parameters.TryGetValue("device", out var device) || string.IsNullOrWhiteSpace(device))
-            return;
-        _aliases.SetAlias(device, newName);
-        await RebuildAndBroadcastPageAsync().ConfigureAwait(false);
-    }
-
-    private async Task RebuildAndBroadcastPageAsync()
-    {
-        var refreshed = await _pages.GetActiveAsync(CancellationToken.None).ConfigureAwait(false);
-        await _connections.BroadcastAsync(new PageMessage(refreshed), CancellationToken.None).ConfigureAwait(false);
-        MainThread.BeginInvokeOnMainThread(Refresh);
+        try
+        {
+            await work();
+        }
+        catch (Exception ex)
+        {
+            Report(ex.Message);
+        }
     }
 
     private void OnConnectionsChanged(object? sender, EventArgs e)
+        => MainThread.BeginInvokeOnMainThread(() => Raise(nameof(ConnectedClients)));
+
+    private void OnNetworkAddressChanged(object? sender, EventArgs e)
     {
-        if (MainThread.IsMainThread)
-            Raise(nameof(ConnectedClients));
-        else
-            MainThread.BeginInvokeOnMainThread(() => Raise(nameof(ConnectedClients)));
+        // Runs on a system thread. An exception that escapes it would end the host, so it is shown instead.
+        try
+        {
+            var addresses = ReadLocalAddresses();
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                LocalAddresses = addresses;
+                Raise(nameof(LocalAddresses));
+                Raise(nameof(PrimaryHostAddress));
+            });
+        }
+        catch (Exception ex)
+        {
+            MainThread.BeginInvokeOnMainThread(() => Report($"Could not read the network addresses: {ex.Message}"));
+        }
     }
+
+    private string[] ReadLocalAddresses()
+        => GetLocalIPv4Addresses().Select(ip => $"ws://{ip}:{Port}/").ToArray();
 
     private void Raise([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
@@ -300,5 +404,3 @@ public sealed record MonitorSetupItem(
     int EnabledCount,
     int TotalCount,
     string CreatedLocal);
-
-public sealed record PageListItem(string Id, string Name, int ButtonCount);

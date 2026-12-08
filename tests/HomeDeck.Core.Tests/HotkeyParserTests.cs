@@ -40,4 +40,30 @@ public class HotkeyParserTests
     {
         Assert.Throws<FormatException>(() => HotkeyParser.Parse("Ctrl+UnknownThing"));
     }
+
+    [Theory]
+    [InlineData("Ctrl+10")]
+    [InlineData("Ctrl+-1")]
+    [InlineData("Ctrl+999")]
+    [InlineData("Ctrl+65")]
+    [InlineData("Ctrl+A,B")]
+    public void Throws_on_numeric_or_undefined_token(string hotkey)
+    {
+        Assert.Throws<FormatException>(() => HotkeyParser.Parse(hotkey));
+    }
+
+    [Theory]
+    [InlineData("Ctrl+A+B")]
+    [InlineData("F5+Enter")]
+    public void Throws_on_second_main_key(string hotkey)
+    {
+        Assert.Throws<FormatException>(() => HotkeyParser.Parse(hotkey));
+    }
+
+    [Fact]
+    public void Parses_key_by_enum_name()
+    {
+        var (_, mainKey) = HotkeyParser.Parse("mediaplaypause");
+        Assert.Equal(VirtualKey.MediaPlayPause, mainKey);
+    }
 }

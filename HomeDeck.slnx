@@ -10,5 +10,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/HomeDeck.Core.Tests/HomeDeck.Core.Tests.csproj" />
+    <Project Path="tests/HomeDeck.Networking.Tests/HomeDeck.Networking.Tests.csproj" />
   </Folder>
 </Solution>

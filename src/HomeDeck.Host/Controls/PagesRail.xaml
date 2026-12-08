@@ -12,7 +12,7 @@
         <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12" Padding="10,14">
 
             <!-- ============ PROFILE SWITCHER ============ -->
-            <Border Grid.Row="0" BackgroundColor="{StaticResource Surface2}" Stroke="{StaticResource BorderSubtle}" StrokeThickness="1" Padding="10,8">
+            <Border Grid.Row="0" IsVisible="False" BackgroundColor="{StaticResource Surface2}" Stroke="{StaticResource BorderSubtle}" StrokeThickness="1" Padding="10,8">
                 <Border.StrokeShape><RoundRectangle CornerRadius="8" /></Border.StrokeShape>
                 <Border.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnProfileTapped" />
@@ -48,7 +48,7 @@
                             </Grid.GestureRecognizers>
                             <Label Grid.Column="0" Text="{Binding IconGlyph}" FontSize="14" TextColor="{StaticResource TextDim}" VerticalOptions="Center" />
                             <Label Grid.Column="1" Text="{Binding Name}" FontSize="12" VerticalOptions="Center" />
-                            <Label Grid.Column="2" Text="{Binding TileCount}" FontFamily="GeistMono" FontSize="10" TextColor="{StaticResource TextFaint}" VerticalOptions="Center" />
+                            <Label Grid.Column="2" Text="{Binding TileCount}" FontSize="10" TextColor="{StaticResource TextFaint}" VerticalOptions="Center" />
                         </Grid>
                     </DataTemplate>
                 </CollectionView.ItemTemplate>
@@ -58,8 +58,8 @@
             <VerticalStackLayout Grid.Row="3" Spacing="2">
                 <BoxView HeightRequest="1" Color="{StaticResource BorderSubtle}" Margin="0,0,0,6" />
                 <Button Style="{StaticResource GhostButton}" Text="⇲  Setups" HorizontalOptions="Fill" Clicked="OnSetupsClicked" />
-                <Button Style="{StaticResource GhostButton}" Text="🎨  Theme" HorizontalOptions="Fill" />
-                <Button Style="{StaticResource GhostButton}" Text="⌧  Plug-ins" HorizontalOptions="Fill" />
+                <Button Style="{StaticResource GhostButton}" Text="🎨  Theme" HorizontalOptions="Fill" IsVisible="False" />
+                <Button Style="{StaticResource GhostButton}" Text="⌧  Plug-ins" HorizontalOptions="Fill" IsVisible="False" />
             </VerticalStackLayout>
 
         </Grid>

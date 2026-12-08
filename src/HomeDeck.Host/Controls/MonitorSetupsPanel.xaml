@@ -17,16 +17,23 @@
                     <Border.StrokeShape><RoundRectangle CornerRadius="8" /></Border.StrokeShape>
                     <VerticalStackLayout Spacing="4">
                         <Label Text="CONNECTED MONITORS" Style="{StaticResource EyebrowLabel}" FontSize="9" />
+                        <Label x:Name="StatusLabel" FontSize="11" TextColor="{StaticResource TextDim}" />
                         <CollectionView x:Name="MonitorsList" SelectionMode="None">
                             <CollectionView.ItemTemplate>
                                 <DataTemplate>
                                     <Grid ColumnDefinitions="10,*,Auto" Padding="4,6" ColumnSpacing="10">
                                         <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
                                             <Label Text="{Binding FriendlyName}" FontSize="12" TextColor="{StaticResource TextPrimary}" />
-                                            <Label Text="{Binding ConnectorKind}" FontSize="9" FontFamily="GeistMono" TextColor="{StaticResource TextDim}" />
+                                            <Label Text="{Binding ConnectorKind}" FontSize="9" TextColor="{StaticResource TextDim}" />
                                         </VerticalStackLayout>
-                                        <Button Grid.Column="2" Style="{StaticResource GhostButton}" FontSize="11"
-                                                Clicked="OnMonitorToggleClicked" />
+                                        <Button Grid.Column="2" Style="{StaticResource GhostButton}" FontSize="11" Text="Turn on"
+                                                Clicked="OnMonitorToggleClicked">
+                                            <Button.Triggers>
+                                                <DataTrigger TargetType="Button" Binding="{Binding IsAttached}" Value="True">
+                                                    <Setter Property="Text" Value="Turn off" />
+                                                </DataTrigger>
+                                            </Button.Triggers>
+                                        </Button>
                                     </Grid>
                                 </DataTemplate>
                             </CollectionView.ItemTemplate>
@@ -45,7 +52,7 @@
                             <Grid ColumnDefinitions="*,Auto,Auto,Auto" Padding="4,6" ColumnSpacing="6">
                                 <VerticalStackLayout Grid.Column="0" Spacing="1" VerticalOptions="Center">
                                     <Label Text="{Binding Name}" FontSize="12" TextColor="{StaticResource TextPrimary}" />
-                                    <Label Text="{Binding CreatedLocal}" FontSize="9" FontFamily="GeistMono" TextColor="{StaticResource TextDim}" />
+                                    <Label Text="{Binding CreatedLocal}" FontSize="9" TextColor="{StaticResource TextDim}" />
                                 </VerticalStackLayout>
                                 <Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Text="Apply" FontSize="11" Clicked="OnApplySetupClicked" />
                                 <Button Grid.Column="2" Style="{StaticResource GhostButton}" Text="Rename" FontSize="11" Clicked="OnRenameSetupClicked" />
