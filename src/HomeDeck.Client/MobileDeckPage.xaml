@@ -31,28 +31,30 @@
                         ItemSizingStrategy="MeasureFirstItem"
                         Opacity="{Binding DeckOpacity}">
             <CollectionView.ItemsLayout>
+                <!-- Spacing lives inside each item (see the wrapper below); the grid's own spacing decoration goes stale on Android. -->
                 <GridItemsLayout Orientation="Vertical"
-                                 Span="{Binding DisplayColumns}"
-                                 HorizontalItemSpacing="10"
-                                 VerticalItemSpacing="10" />
+                                 Span="{Binding DisplayColumns}" />
             </CollectionView.ItemsLayout>
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="models:DeckButton">
-                    <Border Stroke="#1A1A1F"
-                            StrokeThickness="1"
-                            BackgroundColor="{Binding Color, FallbackValue='#141417', TargetNullValue='#141417'}"
-                            HeightRequest="100" WidthRequest="100">
-                        <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
-                        <Border.GestureRecognizers>
-                            <TapGestureRecognizer Tapped="OnButtonTapped" />
-                        </Border.GestureRecognizers>
-                        <Grid>
-                            <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="6" Padding="6">
-                                <Label Text="{Binding Icon}" FontSize="20" HorizontalOptions="Center" TextColor="#ECECEF" />
-                                <Label Text="{Binding Title}" FontSize="11" FontAttributes="Bold" HorizontalOptions="Center" HorizontalTextAlignment="Center" TextColor="#ECECEF" LineBreakMode="TailTruncation" MaxLines="3" />
-                            </VerticalStackLayout>
-                        </Grid>
-                    </Border>
+                    <!-- Padding on the wrapper creates the gap between tiles; the Border stays the tile that is tapped and animated. -->
+                    <Grid Padding="5">
+                        <Border Stroke="#1A1A1F"
+                                StrokeThickness="1"
+                                BackgroundColor="{Binding Color, FallbackValue='#141417', TargetNullValue='#141417'}"
+                                HeightRequest="100" WidthRequest="100">
+                            <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnButtonTapped" />
+                            </Border.GestureRecognizers>
+                            <Grid>
+                                <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="6" Padding="6">
+                                    <Label Text="{Binding Icon}" FontSize="20" HorizontalOptions="Center" TextColor="#ECECEF" />
+                                    <Label Text="{Binding Title}" FontSize="11" FontAttributes="Bold" HorizontalOptions="Center" HorizontalTextAlignment="Center" TextColor="#ECECEF" LineBreakMode="TailTruncation" MaxLines="3" />
+                                </VerticalStackLayout>
+                            </Grid>
+                        </Border>
+                    </Grid>
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>

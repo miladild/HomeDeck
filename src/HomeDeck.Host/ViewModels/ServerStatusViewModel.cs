@@ -9,6 +9,7 @@ using HomeDeck.Core.Devices.Display;
 using HomeDeck.Core.Pages;
 using HomeDeck.Shared.Models;
 using HomeDeck.Server;
+using HomeDeck.Server.Pairing;
 using Microsoft.Extensions.Options;
 using Microsoft.Maui.ApplicationModel;
 using DeckPage = HomeDeck.Shared.Models.Page;
@@ -27,6 +28,7 @@ public sealed class ServerStatusViewModel : INotifyPropertyChanged
     private readonly IMonitorSetupStore _setups;
     private readonly IPageRepository _pages;
     private readonly IDeckService _deck;
+    private readonly PairingService _pairing;
     private readonly SemaphoreSlim _editLock = new(1, 1);
     private int _refreshVersion;
     private string? _startupError;
@@ -43,7 +45,8 @@ public sealed class ServerStatusViewModel : INotifyPropertyChanged
         IDisplayController displays,
         IMonitorSetupStore setups,
         IPageRepository pages,
-        IDeckService deck)
+        IDeckService deck,
+        PairingService pairing)
     {
         _options = options.Value;
         _connections = connections;
@@ -51,8 +54,10 @@ public sealed class ServerStatusViewModel : INotifyPropertyChanged
         _setups = setups;
         _pages = pages;
         _deck = deck;
+        _pairing = pairing;
         LocalAddresses = ReadLocalAddresses();
         _connections.ConnectionsChanged += OnConnectionsChanged;
+        _pairing.Changed += (_, _) => MainThread.BeginInvokeOnMainThread(() => Raise(nameof(StatusMessage)));
         _deck.Changed += (_, _) => MainThread.BeginInvokeOnMainThread(() =>
         {
             _ = RefreshAsync();
@@ -69,7 +74,11 @@ public sealed class ServerStatusViewModel : INotifyPropertyChanged
 
     public bool ServerFailed => _startupError is not null;
     public bool ServerOk => _startupError is null;
-    public string StatusMessage => _startupError ?? _message ?? string.Empty;
+    /// <summary>Real errors win. When there are none and no phone is paired yet, the line says how to pair one.</summary>
+    public string StatusMessage => _startupError ?? _message
+        ?? (_pairing.Devices.Count == 0 ? "No phone paired yet. Click Pair phone to connect one." : string.Empty);
+
+    public PairingService Pairing => _pairing;
 
     /// <summary>Enumerates the displays, so only call it when the monitor panel needs them.</summary>
     public IReadOnlyList<MonitorInfo> Monitors => _displays.ListMonitors();
@@ -375,27 +384,29 @@ public sealed class ServerStatusViewModel : INotifyPropertyChanged
     private void Raise([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 
-    private static IEnumerable<IPAddress> GetLocalIPv4Addresses()
+    /// <summary>
+    /// Addresses a phone on the LAN can reach: interfaces with an IPv4 default gateway. Virtual adapters
+    /// (WSL, Hyper-V) have none, so they are skipped. When no interface has a gateway, every up interface is used.
+    /// </summary>
+    private static IReadOnlyList<IPAddress> GetLocalIPv4Addresses()
     {
-        foreach (var ni in NetworkInterface.GetAllNetworkInterfaces())
-        {
-            if (ni.OperationalStatus != OperationalStatus.Up)
-            {
-                continue;
-            }
-            if (ni.NetworkInterfaceType is NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel)
-            {
-                continue;
-            }
-            foreach (var ip in ni.GetIPProperties().UnicastAddresses)
-            {
-                if (ip.Address.AddressFamily == AddressFamily.InterNetwork)
-                {
-                    yield return ip.Address;
-                }
-            }
-        }
+        var up = NetworkInterface.GetAllNetworkInterfaces()
+            .Where(ni => ni.OperationalStatus == OperationalStatus.Up
+                && ni.NetworkInterfaceType is not (NetworkInterfaceType.Loopback or NetworkInterfaceType.Tunnel))
+            .ToList();
+
+        var routed = up.Where(HasIPv4Gateway).SelectMany(UnicastIPv4).ToList();
+        return routed.Count > 0 ? routed : up.SelectMany(UnicastIPv4).ToList();
     }
+
+    private static bool HasIPv4Gateway(NetworkInterface ni)
+        => ni.GetIPProperties().GatewayAddresses.Any(g =>
+            g.Address.AddressFamily == AddressFamily.InterNetwork && g.Address.GetAddressBytes().Any(b => b != 0));
+
+    private static IEnumerable<IPAddress> UnicastIPv4(NetworkInterface ni)
+        => ni.GetIPProperties().UnicastAddresses
+            .Select(u => u.Address)
+            .Where(a => a.AddressFamily == AddressFamily.InterNetwork);
 }
 
 public sealed record MonitorSetupItem(

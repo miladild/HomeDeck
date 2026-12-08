@@ -9,6 +9,7 @@ using HomeDeck.Host.ViewModels;
 using HomeDeck.Platform.Windows.Display;
 using HomeDeck.Platform.Windows.Input;
 using HomeDeck.Server;
+using HomeDeck.Server.Pairing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
@@ -44,8 +45,7 @@ public static class MauiProgram
         services.AddSingleton<IKeyboardSimulator, KeyboardSimulator>();
         services.AddSingleton<DesktopHotkeyBehavior>();
         services.AddSingleton<IDesktopHotkeyBehavior>(sp => sp.GetRequiredService<DesktopHotkeyBehavior>());
-        var dataDirectory = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HomeDeck");
+        var dataDirectory = ResolveDataDirectory();
         services.AddSingleton(_ => new FileMonitorSetupStore(dataDirectory));
         services.AddSingleton<IMonitorSetupStore>(sp => sp.GetRequiredService<FileMonitorSetupStore>());
         services.AddSingleton<IMonitorAliasStore>(sp => sp.GetRequiredService<FileMonitorSetupStore>());
@@ -63,8 +63,10 @@ public static class MauiProgram
         services.AddSingleton<IButtonPressHandler, ButtonPressHandler>();
         services.AddSingleton<IDeckService, DeckService>();
 
-        // Server.
-        services.AddOptions<HomeDeckServerOptions>();
+        // Server. Pairing decides which phones may connect; the server id it owns is the one advertised.
+        services.AddSingleton(_ => new PairingService(dataDirectory));
+        services.AddOptions<HomeDeckServerOptions>()
+            .Configure<PairingService>((options, pairing) => options.ServerId = pairing.ServerId);
         services.AddSingleton<ConnectionManager>();
         services.AddSingleton<IConnectionHandler, HomeDeckConnectionHandler>();
         services.AddSingleton<HomeDeckServer>();
@@ -75,5 +77,14 @@ public static class MauiProgram
         services.AddSingleton<HomeDeck.Host.Services.WindowActivity>();
         services.AddSingleton<HomeDeck.Host.Services.CpuMonitorService>();
         services.AddSingleton<HomeDeck.Host.Services.ClockService>();
+    }
+
+    /// <summary>Where pages, monitor setups and paired phones are stored. HOMEDECK_DATA_DIR overrides the default.</summary>
+    private static string ResolveDataDirectory()
+    {
+        var overridden = Environment.GetEnvironmentVariable("HOMEDECK_DATA_DIR");
+        return string.IsNullOrWhiteSpace(overridden)
+            ? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HomeDeck")
+            : overridden;
     }
 }

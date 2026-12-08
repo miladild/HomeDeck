@@ -84,11 +84,31 @@ public static class JsonFile
                 stream.Flush(flushToDisk: true);
             }
 
-            File.Move(temp, fullPath, overwrite: true);
+            MoveWithRetries(temp, fullPath);
         }
         finally
         {
             DeleteLeftOverTemp(temp);
+        }
+    }
+
+    // Antivirus and indexers can hold the target for a moment. Retry briefly, then let the last error through.
+    private static readonly TimeSpan[] MoveRetryDelays =
+        [TimeSpan.FromMilliseconds(20), TimeSpan.FromMilliseconds(40), TimeSpan.FromMilliseconds(80), TimeSpan.FromMilliseconds(160)];
+
+    private static void MoveWithRetries(string source, string destination)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                File.Move(source, destination, overwrite: true);
+                return;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && attempt < MoveRetryDelays.Length)
+            {
+                Thread.Sleep(MoveRetryDelays[attempt]);
+            }
         }
     }
 

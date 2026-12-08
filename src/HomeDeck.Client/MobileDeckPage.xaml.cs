@@ -25,6 +25,8 @@ public partial class MobileDeckPage : ContentPage
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         _viewModel.ErrorShown -= OnErrorShown;
         _viewModel.ErrorShown += OnErrorShown;
+        _viewModel.ReturnToConnectRequested -= OnReturnToConnectRequested;
+        _viewModel.ReturnToConnectRequested += OnReturnToConnectRequested;
         DeviceDisplay.Current.KeepScreenOn = _viewModel.IsConnected;
     }
 
@@ -32,6 +34,7 @@ public partial class MobileDeckPage : ContentPage
     {
         _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         _viewModel.ErrorShown -= OnErrorShown;
+        _viewModel.ReturnToConnectRequested -= OnReturnToConnectRequested;
         DeviceDisplay.Current.KeepScreenOn = false;
         base.OnDisappearing();
     }
@@ -89,6 +92,9 @@ public partial class MobileDeckPage : ContentPage
     }
 
     private async void OnErrorShown(object? sender, string message) => await ShowBannerAsync(message);
+
+    private async void OnReturnToConnectRequested(object? sender, EventArgs e)
+        => await Shell.Current.GoToAsync("//ConnectPage");
 
     private async Task ShowBannerAsync(string message)
     {

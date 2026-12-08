@@ -78,6 +78,9 @@
 	  <MauiXaml Update="Controls\MonitorSetupsPanel.xaml">
 	    <Generator>MSBuild:Compile</Generator>
 	  </MauiXaml>
+	  <MauiXaml Update="Controls\PairingPanel.xaml">
+	    <Generator>MSBuild:Compile</Generator>
+	  </MauiXaml>
 	  <MauiXaml Update="Controls\PagesRail.xaml">
 	    <Generator>MSBuild:Compile</Generator>
 	  </MauiXaml>

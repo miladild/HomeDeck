@@ -314,7 +314,7 @@ public sealed class FilePageRepository : IPageRepository, IPageNavigationStack
                 NewButton("open-settings", 1, 0, "Settings", "⚙", "#605E5C", "homedeck.page.open", ("pageId", "settings")),
                 NewButton(MonitorSetupsTileId, 2, 0, "Monitor setups", "🖥", "#0078D4", MonitorSetupsAction),
                 NewButton("hotkey-WinL", 3, 0, "Lock PC", "🔒", "#5B5FC7", "homedeck.keyboard.hotkey", ("hotkey", "Win+L")),
-                NewButton("hotkey-WinD", 0, 1, "Show desktop", "🗔", "#107C10", "homedeck.keyboard.hotkey", ("hotkey", "Win+D")),
+                NewButton("hotkey-WinD", 0, 1, "Show desktop", "💻", "#107C10", "homedeck.keyboard.hotkey", ("hotkey", "Win+D")),
             ]),
             new Page("pages", "Pages", SeedColumns, SeedRows,
             [

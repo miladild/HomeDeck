@@ -22,6 +22,7 @@ public static class MauiProgram
         builder.Logging.AddDebug();
 #endif
 
+        builder.Services.AddSingleton<IPairingStore, SecurePairingStore>();
         builder.Services.AddSingleton<IHomeDeckClientConnection, HomeDeckClientConnection>();
         builder.Services.AddSingleton<DeckViewModel>();
         builder.Services.AddTransient<ConnectPage>();

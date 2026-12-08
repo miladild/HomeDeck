@@ -6,5 +6,5 @@ namespace HomeDeck.Shared.Protocol;
 /// </summary>
 public static class ProtocolVersion
 {
-    public const string Current = "0.1";
+    public const string Current = "0.2";
 }

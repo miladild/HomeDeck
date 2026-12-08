@@ -23,6 +23,16 @@ public sealed class HomeDeckConnection : IAsyncDisposable
 
     public string Id { get; } = Guid.NewGuid().ToString("N");
 
+    /// <summary>Paired device id. Set once the hello is accepted; null before that.</summary>
+    public string? ClientId { get; internal set; }
+
+    private volatile bool _revoked;
+
+    /// <summary>True once the device was removed. A revoked connection must not dispatch any further press.</summary>
+    public bool IsRevoked => _revoked;
+
+    internal void Revoke() => _revoked = true;
+
     public HomeDeckConnection(WebSocket socket, ILogger logger, int maxMessageBytes = 64 * 1024)
     {
         _socket = socket;
@@ -116,7 +126,7 @@ public sealed class HomeDeckConnection : IAsyncDisposable
         _socket.Dispose();
     }
 
-    private async Task CloseAsync(WebSocketCloseStatus status)
+    internal async Task CloseAsync(WebSocketCloseStatus status)
     {
         if (_socket.State is not (WebSocketState.Open or WebSocketState.CloseReceived))
         {

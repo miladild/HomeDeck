@@ -19,6 +19,15 @@ public sealed class HomeDeckServerOptions
     /// <summary>Friendly name advertised to clients in the welcome message.</summary>
     public string ServerName { get; set; } = "HomeDeck";
 
-    /// <summary>Stable id for this server instance; persists across restarts.</summary>
+    /// <summary>
+    /// Stable id for this server, sent in the challenge and the welcome. The host sets it from
+    /// <c>PairingService.ServerId</c>, which persists across restarts.
+    /// </summary>
     public string ServerId { get; set; } = Guid.NewGuid().ToString("N");
+
+    /// <summary>Sockets that may be open before they say hello. Extra sockets are dropped at once.</summary>
+    public int MaxPendingConnections { get; set; } = 16;
+
+    /// <summary>Unauthenticated sockets one remote address may hold, so a single machine cannot use up every slot.</summary>
+    public int MaxPendingPerAddress { get; set; } = 4;
 }

@@ -49,6 +49,11 @@ public sealed class HomeDeckConnectionHandler : IConnectionHandler
                 }
             case ButtonPressMessage press:
                 {
+                    // Checked again here: the removal can land between the server's check and this press.
+                    if (connection.IsRevoked)
+                    {
+                        break;
+                    }
                     _logger.LogInformation("Client {Id} pressed {Button}", connection.Id, press.ButtonId);
                     // Page updates reach every client through IDeckService.Changed.
                     var result = await _deck.PressAsync(press.ButtonId, cancellationToken).ConfigureAwait(false);

@@ -99,6 +99,28 @@ public sealed class JsonFileTests : IDisposable
     }
 
     [Fact]
+    public void Save_succeeds_when_another_process_briefly_holds_the_target()
+    {
+        var path = _dir.PathTo("sample.json");
+        JsonFile.Save(path, new Sample("A", 1));
+        using var locked = new ManualResetEventSlim();
+        var holder = new Thread(() =>
+        {
+            using var held = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None);
+            locked.Set();
+            Thread.Sleep(100);
+        });
+
+        holder.Start();
+        locked.Wait();
+        JsonFile.Save(path, new Sample("B", 2));
+        holder.Join();
+
+        Assert.Equal(new Sample("B", 2), JsonFile.Load(path, () => new Sample("fallback", 0)));
+        Assert.False(File.Exists(path + ".tmp"));
+    }
+
+    [Fact]
     public void Load_reads_PascalCase_names_case_insensitively()
     {
         var path = _dir.PathTo("sample.json");

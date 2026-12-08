@@ -42,6 +42,8 @@ public partial class HostTopBar : ContentView
 
     public event EventHandler<bool>? EditToggled;
 
+    public event EventHandler? PairPhoneRequested;
+
     public HostTopBar() => InitializeComponent();
 
     private void OnEditToggleClicked(object? sender, EventArgs e)
@@ -49,6 +51,8 @@ public partial class HostTopBar : ContentView
         Editing = !Editing;
         EditToggled?.Invoke(this, Editing);
     }
+
+    private void OnPairPhoneClicked(object? sender, EventArgs e) => PairPhoneRequested?.Invoke(this, EventArgs.Empty);
 
     private static void OnEditingChanged(BindableObject bindable, object oldValue, object newValue)
     {

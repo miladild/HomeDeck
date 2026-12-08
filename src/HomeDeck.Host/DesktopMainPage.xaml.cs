@@ -74,6 +74,11 @@ public partial class DesktopMainPage : ContentPage
         ActionPicker.IsVisible = true;
     }
 
+    private void OnPairPhoneRequested(object? sender, EventArgs e)
+    {
+        PairingOverlay.Show(_viewModel);
+    }
+
     private void OnActionPicked(object? sender, HomeDeck.Core.Actions.IAction action)
         => _ = _viewModel.AssignActionAsync(action);
 

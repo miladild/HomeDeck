@@ -52,6 +52,9 @@
                     </HorizontalStackLayout>
                 </Border>
 
+                <!-- Pair a phone -->
+                <Button Style="{StaticResource SecondaryButton}" Text="📱 Pair phone" Clicked="OnPairPhoneClicked" />
+
                 <!-- Edit toggle -->
                 <Button x:Name="EditBtn" Style="{StaticResource SecondaryButton}" Text="✎ Edit" Clicked="OnEditToggleClicked" />
 

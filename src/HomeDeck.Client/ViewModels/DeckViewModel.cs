@@ -23,12 +23,17 @@ public sealed class DeckViewModel : INotifyPropertyChanged
     private bool _autoConnectTried;
     private bool _isConnecting;
     private string? _connectError;
+    private bool _needsPairing;
+    private string _pairingCode = string.Empty;
     private int _columns = 4;
     private double _viewportWidth;
 
-    // 10.0.2.2 is the Android emulator's loopback to the host PC.
-    // On a real phone, enter your PC's LAN IP (e.g. ws://192.168.x.y:8910/).
-    private string _serverUrl = Preferences.Default.Get(UrlKey, "ws://10.0.2.2:8910/");
+    // 10.0.2.2 is the Android emulator's loopback to the host PC. Only an emulator can reach it,
+    // so a real phone starts empty and the user types the PC's LAN address shown on the host.
+    private static string DefaultServerUrl =>
+        DeviceInfo.Current.DeviceType == DeviceType.Virtual ? "ws://10.0.2.2:8910/" : string.Empty;
+
+    private string _serverUrl = Preferences.Default.Get(UrlKey, DefaultServerUrl);
 
     public DeckViewModel(IHomeDeckClientConnection connection)
     {
@@ -36,6 +41,7 @@ public sealed class DeckViewModel : INotifyPropertyChanged
         _connection.StateChanged += OnStateChanged;
         _connection.PageReceived += OnPageReceived;
         _connection.ErrorReceived += OnErrorReceived;
+        _connection.PairingRejected += OnPairingRejected;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -43,12 +49,29 @@ public sealed class DeckViewModel : INotifyPropertyChanged
     /// <summary>A message from the host that should be shown briefly. Raised on the main thread.</summary>
     public event EventHandler<string>? ErrorShown;
 
+    /// <summary>The host refused this phone while the deck was open. Raised on the main thread; the page goes back to Connect.</summary>
+    public event EventHandler? ReturnToConnectRequested;
+
     public ObservableCollection<DeckButton> Buttons { get; } = new();
 
     public string ServerUrl
     {
         get => _serverUrl;
         set { if (_serverUrl != value) { _serverUrl = value; Raise(); } }
+    }
+
+    /// <summary>True after the host refused this phone. The pairing code field is shown only then.</summary>
+    public bool NeedsPairing
+    {
+        get => _needsPairing;
+        private set { if (_needsPairing != value) { _needsPairing = value; Raise(); } }
+    }
+
+    /// <summary>The six-digit code from the host's Pair phone window. Sent once, then cleared.</summary>
+    public string PairingCode
+    {
+        get => _pairingCode;
+        set { if (_pairingCode != value) { _pairingCode = value; Raise(); } }
     }
 
     public bool IsConnected => _connection.State == ConnectionState.Connected;
@@ -115,14 +138,23 @@ public sealed class DeckViewModel : INotifyPropertyChanged
             return;
         }
 
+        // The code is only meaningful while the host is asking for one. It is sent for this attempt alone.
+        var code = NeedsPairing && PairingCode.Trim() is { Length: > 0 } typed ? typed : null;
+
         _isConnecting = true;
         _connectError = null;
         RaiseConnection();
         try
         {
-            await _connection.ConnectAsync(uri, GetClientName(), CancellationToken.None);
+            await _connection.ConnectAsync(uri, GetClientName(), code, CancellationToken.None);
             Preferences.Default.Set(UrlKey, url);
             Preferences.Default.Set(AutoConnectKey, true);
+            NeedsPairing = false;
+        }
+        catch (PairingRejectedException ex)
+        {
+            _connectError = ex.Message;
+            NeedsPairing = true;
         }
         catch (Exception ex)
         {
@@ -130,6 +162,7 @@ public sealed class DeckViewModel : INotifyPropertyChanged
         }
         finally
         {
+            PairingCode = string.Empty;
             _isConnecting = false;
             RaiseConnection();
         }
@@ -171,6 +204,16 @@ public sealed class DeckViewModel : INotifyPropertyChanged
 
     private void OnErrorReceived(object? sender, ErrorMessage error)
         => MainThread.BeginInvokeOnMainThread(() => ErrorShown?.Invoke(this, error.Description));
+
+    private void OnPairingRejected(object? sender, PairingRejectedException ex)
+        => MainThread.BeginInvokeOnMainThread(() =>
+        {
+            _connectError = ex.Message;
+            PairingCode = string.Empty;
+            NeedsPairing = true;
+            RaiseConnection();
+            ReturnToConnectRequested?.Invoke(this, EventArgs.Empty);
+        });
 
     private static string GetClientName()
     {
