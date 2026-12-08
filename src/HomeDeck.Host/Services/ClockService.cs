@@ -1,30 +1,16 @@
-using System.ComponentModel;
-using System.Runtime.CompilerServices;
-
 namespace HomeDeck.Host.Services;
 
-public sealed class ClockService : INotifyPropertyChanged, IDisposable
+public sealed class ClockService(WindowActivity activity) : LiveService(activity)
 {
-    private readonly PeriodicTimer _timer = new(TimeSpan.FromSeconds(30));
-
-    public event PropertyChangedEventHandler? PropertyChanged;
-
     public string TimeText => DateTime.Now.ToString("HH:mm");
     public string DateText => DateTime.Now.ToString("ddd, MMM d");
 
-    public ClockService() => _ = RunAsync();
-
-    private async Task RunAsync()
+    protected override TimeSpan NextDelay()
     {
-        while (await _timer.WaitForNextTickAsync().ConfigureAwait(false))
-        {
-            Raise(nameof(TimeText));
-            Raise(nameof(DateText));
-        }
+        var now = DateTime.Now;
+        // Just past the next minute boundary.
+        return TimeSpan.FromMilliseconds(60_020 - (now.Second * 1000 + now.Millisecond));
     }
 
-    private void Raise([CallerMemberName] string? name = null)
-        => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
-
-    public void Dispose() => _timer.Dispose();
+    protected override void Tick() => Raise(nameof(TimeText));
 }

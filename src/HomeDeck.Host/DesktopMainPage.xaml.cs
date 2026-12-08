@@ -17,11 +17,7 @@ public partial class DesktopMainPage : ContentPage
 
         LeftRail.AddPageRequested += OnAddPageRequested;
         LeftRail.SetupsRequested += OnSetupsRequested;
-    }
-
-    protected override void OnHandlerChanged()
-    {
-        base.OnHandlerChanged();
+        TileInspectorPane.Edited += (_, edit) => _ = _viewModel.SaveTileAsync(edit.Original, edit.Updated);
     }
 
     private async void OnAddPageRequested(object? sender, EventArgs e)
@@ -42,11 +38,11 @@ public partial class DesktopMainPage : ContentPage
         {
             if (_viewModel.Editing)
             {
-                await DeckContainer.FadeTo(0.95, 150);
+                await DeckContainer.FadeToAsync(0.95, 150);
             }
             else
             {
-                await DeckContainer.FadeTo(1, 150);
+                await DeckContainer.FadeToAsync(1, 150);
             }
         }
     }
@@ -54,13 +50,14 @@ public partial class DesktopMainPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
-        _viewModel.Refresh();
+        _ = _viewModel.RefreshAsync();
     }
 
     private void OnDeckTileTapped(object? sender, TappedEventArgs e)
     {
-        if (sender is BindableObject bo && bo.BindingContext is DeckButton button)
+        if (sender is VisualElement tile && tile.BindingContext is DeckButton button)
         {
+            _ = AnimatePressAsync(tile);
             if (_viewModel.Editing)
             {
                 _viewModel.SelectedButton = button;
@@ -77,16 +74,19 @@ public partial class DesktopMainPage : ContentPage
         ActionPicker.IsVisible = true;
     }
 
-    private void OnActionPicked(object? sender, HomeDeck.Core.Actions.IAction action)
+    private void OnPairPhoneRequested(object? sender, EventArgs e)
     {
-        if (_viewModel.SelectedButton is not null)
-        {
-            // Update tile action parameters / trigger state mapping here
-            _viewModel.SelectedButton = _viewModel.SelectedButton with
-            {
-                Title = action.DisplayName
-            };
-        }
+        PairingOverlay.Show(_viewModel);
+    }
+
+    private void OnActionPicked(object? sender, HomeDeck.Core.Actions.IAction action)
+        => _ = _viewModel.AssignActionAsync(action);
+
+    private static async Task AnimatePressAsync(VisualElement tile)
+    {
+        tile.CancelAnimations();
+        await tile.ScaleToAsync(0.94, 60);
+        await tile.ScaleToAsync(1, 90);
     }
 
     private void OnToggleEditMode(object? sender, EventArgs e)

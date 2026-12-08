@@ -24,6 +24,10 @@ public static class HotkeyParser
                     modifiers.Add(key);
                 }
             }
+            else if (mainKey != VirtualKey.None)
+            {
+                throw new FormatException($"Hotkey '{hotkey}' has more than one main key.");
+            }
             else
             {
                 mainKey = key;
@@ -63,7 +67,9 @@ public static class HotkeyParser
             "backspace" => VirtualKey.Backspace,
             _ when t.Length == 1 && char.IsLetterOrDigit(t[0]) => SingleCharKey(t[0]),
             _ when t.StartsWith('f') && int.TryParse(t.AsSpan(1), out var fn) && fn is >= 1 and <= 12 => (VirtualKey)((ushort)VirtualKey.F1 + fn - 1),
-            _ when Enum.TryParse<VirtualKey>(token, ignoreCase: true, out var parsed) => parsed,
+            // Names only: Enum.TryParse alone also accepts numbers ("10") and lists ("A,B").
+            _ when Enum.GetNames<VirtualKey>().Contains(t, StringComparer.OrdinalIgnoreCase)
+                => Enum.Parse<VirtualKey>(t, ignoreCase: true),
             _ => throw new FormatException($"Unrecognized hotkey token '{token}'."),
         };
     }

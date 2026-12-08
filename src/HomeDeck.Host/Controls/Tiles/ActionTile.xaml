@@ -17,7 +17,7 @@
                 <Label Text="{Binding Icon}" FontSize="22" HorizontalOptions="Center"
                        TextColor="{Binding Color, Converter={StaticResource TileForegroundConverter}}" />
                 <Label Text="{Binding Title}" FontSize="12" FontAttributes="Bold"
-                       LineBreakMode="TailTruncation" MaxLines="1" HorizontalOptions="Center" HorizontalTextAlignment="Center"
+                       LineBreakMode="TailTruncation" MaxLines="3" HorizontalOptions="Center" HorizontalTextAlignment="Center"
                        TextColor="{Binding Color, Converter={StaticResource TileForegroundConverter}}" />
             </VerticalStackLayout>
 
@@ -25,7 +25,7 @@
                     HorizontalOptions="End" VerticalOptions="Start" Margin="6" Padding="5,2"
                     BackgroundColor="#66000000" StrokeThickness="0">
                 <Border.StrokeShape><RoundRectangle CornerRadius="4" /></Border.StrokeShape>
-                <Label Text="{Binding Badge}" FontFamily="GeistMono" FontSize="9" FontAttributes="Bold" TextColor="White" />
+                <Label Text="{Binding Badge}" FontSize="9" FontAttributes="Bold" TextColor="White" />
             </Border>
         </Grid>
     </Border>

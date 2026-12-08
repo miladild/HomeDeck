@@ -15,7 +15,7 @@
                 <Label Grid.Row="0" Text="NOW PLAYING" Style="{StaticResource EyebrowLabel}" />
                 <Label Grid.Row="1" Text="{Binding Title}" FontSize="13" FontAttributes="Bold" LineBreakMode="TailTruncation" MaxLines="1" />
                 <Label Grid.Row="2" Text="Unknown Artist" FontSize="11" TextColor="{StaticResource TextDim}" />
-                <HorizontalStackLayout Grid.Row="3" Spacing="4" VerticalOptions="End">
+                <HorizontalStackLayout Grid.Row="3" Spacing="4" VerticalOptions="End" IsVisible="False">
                     <Button Style="{StaticResource GhostButton}" Text="⏮" FontSize="14" WidthRequest="28" HeightRequest="28" Padding="0" />
                     <Button Style="{StaticResource GhostButton}" Text="▶" FontSize="14" WidthRequest="28" HeightRequest="28" Padding="0" />
                     <Button Style="{StaticResource GhostButton}" Text="⏭" FontSize="14" WidthRequest="28" HeightRequest="28" Padding="0" />

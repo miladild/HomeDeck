@@ -1,4 +1,4 @@
-﻿using HomeDeck.Client.Networking;
+﻿using HomeDeck.Core.Client;
 using HomeDeck.Client.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -22,6 +22,7 @@ public static class MauiProgram
         builder.Logging.AddDebug();
 #endif
 
+        builder.Services.AddSingleton<IPairingStore, SecurePairingStore>();
         builder.Services.AddSingleton<IHomeDeckClientConnection, HomeDeckClientConnection>();
         builder.Services.AddSingleton<DeckViewModel>();
         builder.Services.AddTransient<ConnectPage>();

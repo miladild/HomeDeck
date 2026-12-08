@@ -71,7 +71,7 @@ public partial class PagesRail : ContentView
     {
         if (Profiles is null || !Profiles.Any()) return;
         var names = Profiles.Select(p => p.Name).ToArray();
-        var result = await Shell.Current.DisplayActionSheet("Select Profile", "Cancel", null, names);
+        var result = await Shell.Current.DisplayActionSheetAsync("Select Profile", "Cancel", null, names);
         if (result != "Cancel" && !string.IsNullOrWhiteSpace(result))
         {
             // Set current profile

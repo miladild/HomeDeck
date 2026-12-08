@@ -24,6 +24,7 @@
 
             <!-- ============ SEARCH ============ -->
             <Button Grid.Column="1"
+                    IsVisible="False"
                     BackgroundColor="{StaticResource Surface2}"
                     BorderColor="{StaticResource BorderSubtle}"
                     BorderWidth="1"
@@ -51,11 +52,14 @@
                     </HorizontalStackLayout>
                 </Border>
 
+                <!-- Pair a phone -->
+                <Button Style="{StaticResource SecondaryButton}" Text="📱 Pair phone" Clicked="OnPairPhoneClicked" />
+
                 <!-- Edit toggle -->
                 <Button x:Name="EditBtn" Style="{StaticResource SecondaryButton}" Text="✎ Edit" Clicked="OnEditToggleClicked" />
 
                 <!-- Settings -->
-                <Button Style="{StaticResource GhostButton}" Text="⚙" FontSize="15" />
+                <Button Style="{StaticResource GhostButton}" Text="⚙" FontSize="15" IsVisible="False" />
             </HorizontalStackLayout>
 
         </Grid>

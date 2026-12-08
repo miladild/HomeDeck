@@ -9,13 +9,14 @@
             BackgroundColor="{Binding Color, Converter={StaticResource TileBackgroundConverter}}"
             HeightRequest="110" WidthRequest="110">
         <Grid RowDefinitions="Auto,*,Auto" Padding="10">
-            <HorizontalStackLayout Grid.Row="0" Spacing="0">
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
                 <Label Text="{Binding Icon}" FontSize="18" TextColor="{StaticResource TextDim}" />
-                <Border Style="{StaticResource Pill}" HorizontalOptions="EndAndExpand" Padding="8,2" HeightRequest="18">
-                    <Label Text="{Binding State, Converter={StaticResource BoolToStateLabel}}" FontFamily="GeistMono" FontSize="9" TextColor="{StaticResource TextFaint}" />
+                <Border Grid.Column="1" Style="{StaticResource Pill}" Padding="8,2" HeightRequest="18">
+                    <Label Text="{Binding State, Converter={StaticResource BoolToStateLabel}}" FontSize="9" TextColor="{StaticResource TextFaint}" />
                 </Border>
-            </HorizontalStackLayout>
+            </Grid>
             <Label Grid.Row="1" Text="{Binding Title}" FontSize="12" FontAttributes="Bold" VerticalOptions="End"
+                   LineBreakMode="TailTruncation" MaxLines="3"
                    TextColor="{Binding Color, Converter={StaticResource TileForegroundConverter}}" />
         </Grid>
     </Border>

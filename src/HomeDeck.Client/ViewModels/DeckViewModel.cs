@@ -1,169 +1,236 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
-using HomeDeck.Client.Networking;
+using HomeDeck.Core.Client;
+using HomeDeck.Core.Pages;
 using HomeDeck.Shared.Models;
+using HomeDeck.Shared.Protocol;
 using DeckPage = HomeDeck.Shared.Models.Page;
 
 namespace HomeDeck.Client.ViewModels;
 
+/// <summary>Shared state of both pages. Every state change is made on the main thread.</summary>
 public sealed class DeckViewModel : INotifyPropertyChanged
 {
+    private const string UrlKey = "host_url";
+    private const string AutoConnectKey = "auto_connect";
+
+    private static readonly Brush ConnectedBrush = new SolidColorBrush(Microsoft.Maui.Graphics.Color.FromArgb("#6CCF8E"));
+    private static readonly Brush PendingBrush = new SolidColorBrush(Microsoft.Maui.Graphics.Color.FromArgb("#E5B567"));
+    private static readonly Brush OfflineBrush = new SolidColorBrush(Microsoft.Maui.Graphics.Color.FromArgb("#E06C75"));
+
     private readonly IHomeDeckClientConnection _connection;
+    private bool _autoConnectTried;
+    private bool _isConnecting;
+    private string? _connectError;
+    private bool _needsPairing;
+    private string _pairingCode = string.Empty;
+    private int _columns = 4;
+    private double _viewportWidth;
+
+    // 10.0.2.2 is the Android emulator's loopback to the host PC. Only an emulator can reach it,
+    // so a real phone starts empty and the user types the PC's LAN address shown on the host.
+    private static string DefaultServerUrl =>
+        DeviceInfo.Current.DeviceType == DeviceType.Virtual ? "ws://10.0.2.2:8910/" : string.Empty;
+
+    private string _serverUrl = Preferences.Default.Get(UrlKey, DefaultServerUrl);
+
+    public DeckViewModel(IHomeDeckClientConnection connection)
+    {
+        _connection = connection;
+        _connection.StateChanged += OnStateChanged;
+        _connection.PageReceived += OnPageReceived;
+        _connection.ErrorReceived += OnErrorReceived;
+        _connection.PairingRejected += OnPairingRejected;
+    }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
+    /// <summary>A message from the host that should be shown briefly. Raised on the main thread.</summary>
+    public event EventHandler<string>? ErrorShown;
+
+    /// <summary>The host refused this phone while the deck was open. Raised on the main thread; the page goes back to Connect.</summary>
+    public event EventHandler? ReturnToConnectRequested;
+
     public ObservableCollection<DeckButton> Buttons { get; } = new();
 
-    // 10.0.2.2 is the Android emulator's loopback to the host PC.
-    // On a real phone, change this to your PC's LAN IP (e.g. ws://192.168.x.y:8910/).
-    private string _serverUrl = "ws://10.0.2.2:8910/";
     public string ServerUrl
     {
         get => _serverUrl;
         set { if (_serverUrl != value) { _serverUrl = value; Raise(); } }
     }
 
-    private string _status = "Disconnected";
-    public string Status
+    /// <summary>True after the host refused this phone. The pairing code field is shown only then.</summary>
+    public bool NeedsPairing
     {
-        get => _status;
-        private set { if (_status != value) { _status = value; Raise(); } }
+        get => _needsPairing;
+        private set { if (_needsPairing != value) { _needsPairing = value; Raise(); } }
     }
 
-    private bool _isConnected;
-    public bool IsConnected
+    /// <summary>The six-digit code from the host's Pair phone window. Sent once, then cleared.</summary>
+    public string PairingCode
     {
-        get => _isConnected;
-        private set { if (_isConnected != value) { _isConnected = value; Raise(); Raise(nameof(CanConnect)); Raise(nameof(CanDisconnect)); } }
+        get => _pairingCode;
+        set { if (_pairingCode != value) { _pairingCode = value; Raise(); } }
     }
 
-    public bool CanConnect => !IsConnected;
-    public bool CanDisconnect => IsConnected;
+    public bool IsConnected => _connection.State == ConnectionState.Connected;
 
-    private int _columns = 4;
-    public int Columns
+    public bool CanConnect => !_isConnecting;
+
+    public string StateText => _connection.State switch
     {
-        get => _columns;
-        private set
+        ConnectionState.Connected => "Connected",
+        ConnectionState.Connecting => "Connecting…",
+        ConnectionState.Reconnecting => "Reconnecting…",
+        _ => "Disconnected",
+    };
+
+    public string Status => _connectError ?? StateText;
+
+    public Brush StatusBrush => _connection.State switch
+    {
+        ConnectionState.Connected => ConnectedBrush,
+        ConnectionState.Disconnected => OfflineBrush,
+        _ => PendingBrush,
+    };
+
+    public double DeckOpacity => IsConnected ? 1 : 0.5;
+
+    // Keep the server-provided maximum, but adapt down on narrow phones so labels stay readable.
+    public int DisplayColumns
+    {
+        get
         {
-            if (_columns != value)
+            if (_viewportWidth <= 0) return Math.Max(1, _columns);
+            var adaptive = _viewportWidth switch
             {
-                _columns = value;
-                Raise();
-                Raise(nameof(DisplayColumns));
-                Raise(nameof(TileMinHeight));
-                Raise(nameof(TileIconFontSize));
-                Raise(nameof(TileTitleFontSize));
-                Raise(nameof(TileTitleMaxLines));
-            }
+                < 560 => 2,
+                < 980 => 3,
+                _ => 4,
+            };
+            var maxColumns = DeviceInfo.Current.Idiom == DeviceIdiom.Phone ? 3 : _columns;
+            return Math.Max(1, Math.Min(Math.Min(_columns, adaptive), maxColumns));
         }
     }
 
-    private double _viewportWidth;
-    public int DisplayColumns => ComputeDisplayColumns();
-    public double TileMinHeight => DisplayColumns <= 2 ? 108 : DisplayColumns == 3 ? 92 : 82;
-    public double TileIconFontSize => DisplayColumns <= 2 ? 17 : DisplayColumns == 3 ? 15 : 14;
-    public double TileTitleFontSize => DisplayColumns <= 2 ? 12.5 : DisplayColumns == 3 ? 11.5 : 11;
-    public int TileTitleMaxLines => DisplayColumns <= 2 ? 3 : 2;
-
-    private string? _pageName;
-    public string? PageName
+    /// <summary>Connects to the remembered host once per launch, unless the user disconnected last.</summary>
+    public Task TryAutoConnectAsync()
     {
-        get => _pageName;
-        private set { if (_pageName != value) { _pageName = value; Raise(); } }
-    }
+        if (_autoConnectTried) return Task.CompletedTask;
+        _autoConnectTried = true;
 
-    public DeckViewModel(IHomeDeckClientConnection connection)
-    {
-        _connection = connection;
-        _connection.ConnectionChanged += OnConnectionChanged;
-        _connection.PageReceived += OnPageReceived;
+        return Preferences.Default.ContainsKey(UrlKey) && Preferences.Default.Get(AutoConnectKey, true)
+            ? ConnectAsync()
+            : Task.CompletedTask;
     }
 
     public async Task ConnectAsync()
     {
-        if (!Uri.TryCreate(ServerUrl, UriKind.Absolute, out var uri))
+        if (_isConnecting) return;
+        _autoConnectTried = true;
+
+        var url = ServerUrl.Trim();
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || uri.Scheme is not ("ws" or "wss"))
         {
-            Status = "Invalid URL";
+            _connectError = "Invalid URL";
+            RaiseConnection();
             return;
         }
 
+        // The code is only meaningful while the host is asking for one. It is sent for this attempt alone.
+        var code = NeedsPairing && PairingCode.Trim() is { Length: > 0 } typed ? typed : null;
+
+        _isConnecting = true;
+        _connectError = null;
+        RaiseConnection();
         try
         {
-            Status = "Connecting…";
-            await _connection.ConnectAsync(uri, GetClientName(), CancellationToken.None).ConfigureAwait(false);
+            await _connection.ConnectAsync(uri, GetClientName(), code, CancellationToken.None);
+            Preferences.Default.Set(UrlKey, url);
+            Preferences.Default.Set(AutoConnectKey, true);
+            NeedsPairing = false;
+        }
+        catch (PairingRejectedException ex)
+        {
+            _connectError = ex.Message;
+            NeedsPairing = true;
         }
         catch (Exception ex)
         {
-            Status = $"Connect failed: {ex.Message}";
+            _connectError = $"Connect failed: {ex.Message}";
+        }
+        finally
+        {
+            PairingCode = string.Empty;
+            _isConnecting = false;
+            RaiseConnection();
         }
     }
 
-    public Task DisconnectAsync() => _connection.DisconnectAsync();
+    public async Task DisconnectAsync()
+    {
+        Preferences.Default.Set(AutoConnectKey, false);
+        await _connection.DisconnectAsync();
+        Buttons.Clear();
+        RaiseConnection();
+    }
 
-    public Task PressAsync(DeckButton button) => _connection.PressAsync(button.Id, CancellationToken.None);
+    public Task<bool> PressAsync(DeckButton button) => _connection.PressAsync(button.Id, CancellationToken.None);
 
     public void UpdateViewportWidth(double width)
     {
         if (width <= 0) return;
+        var before = DisplayColumns;
         _viewportWidth = width;
-        Raise(nameof(DisplayColumns));
-        Raise(nameof(TileMinHeight));
-        Raise(nameof(TileIconFontSize));
-        Raise(nameof(TileTitleFontSize));
-        Raise(nameof(TileTitleMaxLines));
+        if (DisplayColumns != before) Raise(nameof(DisplayColumns));
     }
 
-    private void OnConnectionChanged(object? sender, bool connected)
-    {
-        MainThread.BeginInvokeOnMainThread(() =>
-        {
-            IsConnected = connected;
-            Status = connected ? "Connected" : "Disconnected";
-            if (!connected)
-            {
-                Buttons.Clear();
-                PageName = null;
-            }
-        });
-    }
+    private void OnStateChanged(object? sender, ConnectionState state)
+        => MainThread.BeginInvokeOnMainThread(RaiseConnection);
 
     private void OnPageReceived(object? sender, DeckPage page)
-    {
-        MainThread.BeginInvokeOnMainThread(() =>
+        => MainThread.BeginInvokeOnMainThread(() =>
         {
-            PageName = page.Name;
-            Columns = page.Columns;
-            Buttons.Clear();
-            foreach (var button in page.Buttons.OrderBy(b => b.Row).ThenBy(b => b.Column))
-            {
-                Buttons.Add(button);
-            }
-            Status = $"Showing '{page.Name}' ({page.Buttons.Count} buttons)";
+            // A page queued before the user disconnected must not repopulate the deck.
+            if (_connection.State == ConnectionState.Disconnected) return;
+
+            var before = DisplayColumns;
+            _columns = page.Columns;
+            if (DisplayColumns != before) Raise(nameof(DisplayColumns));
+
+            DeckButtonSync.Apply(Buttons, page.Buttons.OrderBy(b => b.Row).ThenBy(b => b.Column).ToList());
         });
-    }
+
+    private void OnErrorReceived(object? sender, ErrorMessage error)
+        => MainThread.BeginInvokeOnMainThread(() => ErrorShown?.Invoke(this, error.Description));
+
+    private void OnPairingRejected(object? sender, PairingRejectedException ex)
+        => MainThread.BeginInvokeOnMainThread(() =>
+        {
+            _connectError = ex.Message;
+            PairingCode = string.Empty;
+            NeedsPairing = true;
+            RaiseConnection();
+            ReturnToConnectRequested?.Invoke(this, EventArgs.Empty);
+        });
 
     private static string GetClientName()
     {
-        try { return DeviceInfo.Current.Name; }
-        catch { return "HomeDeck Client"; }
+        var name = DeviceInfo.Current.Name;
+        return string.IsNullOrWhiteSpace(name) ? "HomeDeck Client" : name;
+    }
+
+    private void RaiseConnection()
+    {
+        Raise(nameof(IsConnected));
+        Raise(nameof(CanConnect));
+        Raise(nameof(StateText));
+        Raise(nameof(Status));
+        Raise(nameof(StatusBrush));
+        Raise(nameof(DeckOpacity));
     }
 
     private void Raise([CallerMemberName] string? name = null)
         => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
-
-    private int ComputeDisplayColumns()
-    {
-        // Keep server-provided max, but adapt down on narrow phones so labels remain readable.
-        if (_viewportWidth <= 0) return Columns;
-        var adaptive = _viewportWidth switch
-        {
-            < 560 => 2,
-            < 980 => 3,
-            _ => 4,
-        };
-        var maxColumns = DeviceInfo.Current.Idiom == DeviceIdiom.Phone ? 3 : Columns;
-        return Math.Max(1, Math.Min(Math.Min(Columns, adaptive), maxColumns));
-    }
 }

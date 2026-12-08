@@ -23,4 +23,8 @@
     <ProjectReference Include="..\..\src\HomeDeck.Shared\HomeDeck.Shared.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\..\docs\examples\pages.json" Link="examples\pages.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

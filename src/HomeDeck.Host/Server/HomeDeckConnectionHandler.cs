@@ -12,22 +12,16 @@ namespace HomeDeck.Host.Server;
 /// </summary>
 public sealed class HomeDeckConnectionHandler : IConnectionHandler
 {
-    private readonly IPageRepository _pages;
-    private readonly IButtonPressHandler _press;
-    private readonly ConnectionManager _connections;
+    private readonly IDeckService _deck;
     private readonly HomeDeckServerOptions _options;
     private readonly ILogger<HomeDeckConnectionHandler> _logger;
 
     public HomeDeckConnectionHandler(
-        IPageRepository pages,
-        IButtonPressHandler press,
-        ConnectionManager connections,
+        IDeckService deck,
         IOptions<HomeDeckServerOptions> options,
         ILogger<HomeDeckConnectionHandler> logger)
     {
-        _pages = pages;
-        _press = press;
-        _connections = connections;
+        _deck = deck;
         _options = options.Value;
         _logger = logger;
     }
@@ -46,7 +40,7 @@ public sealed class HomeDeckConnectionHandler : IConnectionHandler
                 {
                     _logger.LogInformation("Client {Id} hello: {Name} (proto {Version})",
                         connection.Id, hello.ClientName, hello.ProtocolVersion);
-                    var page = await _pages.GetActiveAsync(cancellationToken).ConfigureAwait(false);
+                    var page = await _deck.GetCurrentPageAsync(cancellationToken).ConfigureAwait(false);
                     await connection.SendAsync(
                         new WelcomeMessage(_options.ServerId, _options.ServerName, ProtocolVersion.Current, page.Id),
                         cancellationToken).ConfigureAwait(false);
@@ -55,12 +49,20 @@ public sealed class HomeDeckConnectionHandler : IConnectionHandler
                 }
             case ButtonPressMessage press:
                 {
-                    var page = await _pages.GetActiveAsync(cancellationToken).ConfigureAwait(false);
+                    // Checked again here: the removal can land between the server's check and this press.
+                    if (connection.IsRevoked)
+                    {
+                        break;
+                    }
                     _logger.LogInformation("Client {Id} pressed {Button}", connection.Id, press.ButtonId);
-                    await _press.HandleAsync(page.Id, press.ButtonId, cancellationToken).ConfigureAwait(false);
-
-                    var refreshed = await _pages.GetActiveAsync(cancellationToken).ConfigureAwait(false);
-                    await _connections.BroadcastAsync(new PageMessage(refreshed), cancellationToken).ConfigureAwait(false);
+                    // Page updates reach every client through IDeckService.Changed.
+                    var result = await _deck.PressAsync(press.ButtonId, cancellationToken).ConfigureAwait(false);
+                    if (!result.Success)
+                    {
+                        await connection.SendAsync(
+                            new ErrorMessage("action_failed", result.Message ?? "Action failed."),
+                            cancellationToken).ConfigureAwait(false);
+                    }
                     break;
                 }
             default:

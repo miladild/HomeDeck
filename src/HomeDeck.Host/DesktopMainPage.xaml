@@ -26,7 +26,8 @@
                              Editing="{Binding Editing, Mode=TwoWay}"
                              ConnectedCount="{Binding ConnectedClients}"
                              HostAddresses="{Binding LocalAddresses}"
-                             Clients="{Binding Clients}" />
+                             Clients="{Binding Clients}"
+                             PairPhoneRequested="OnPairPhoneRequested" />
 
         <!-- ============ MAIN ROW ============ -->
         <Grid Grid.Row="1">
@@ -58,7 +59,7 @@
                         <Border Style="{StaticResource Pill}" Padding="8,3">
                             <Label Text="{Binding ActivePage.DensityLabel}" Style="{StaticResource MonoLabel}" FontSize="10" />
                         </Border>
-                        <Button Style="{StaticResource SecondaryButton}" Text="+ Add" IsVisible="{Binding Editing}" />
+                        <Button Style="{StaticResource SecondaryButton}" Text="+ Add" IsVisible="False" />
                     </HorizontalStackLayout>
                 </Grid>
 
@@ -69,7 +70,7 @@
                     </CollectionView.ItemsLayout>
                     <CollectionView.ItemTemplate>
                         <DataTemplate x:DataType="models:DeckButton">
-                            <controls:DeckTile SelectedButton="{Binding BindingContext.SelectedButton, Source={RelativeSource AncestorType={x:Type ContentPage}}, Mode=TwoWay}">
+                            <controls:DeckTile>
                                 <controls:DeckTile.GestureRecognizers>
                                     <TapGestureRecognizer Tapped="OnDeckTileTapped" />
                                 </controls:DeckTile.GestureRecognizers>
@@ -84,17 +85,20 @@
                                     x:Name="TileInspectorPane"
                                     SelectedButton="{Binding SelectedButton, Mode=TwoWay}"
                                     IsVisible="{Binding Editing}"
+                                    CanEdit="{Binding CanEditTiles}"
                                     ConfigureActionRequested="OnConfigureActionRequested" />
         </Grid>
 
         <!-- ============ STATUS BAR ============ -->
         <Border Grid.Row="2" BackgroundColor="{StaticResource Surface}" Stroke="{StaticResource BorderSubtle}" StrokeThickness="0,1,0,0" HeightRequest="26">
             <HorizontalStackLayout Padding="14,0" Spacing="14" VerticalOptions="Center">
-                <Ellipse WidthRequest="7" HeightRequest="7" Fill="{StaticResource Success}" />
+                <Ellipse WidthRequest="7" HeightRequest="7" Fill="{StaticResource Success}" IsVisible="{Binding ServerOk}" />
+                <Ellipse WidthRequest="7" HeightRequest="7" Fill="#E5484D" IsVisible="{Binding ServerFailed}" />
                 <Label Text="{Binding PrimaryHostAddress}" Style="{StaticResource MonoLabel}" />
                 <Label Text="·" Style="{StaticResource MonoLabel}" />
                 <Label Text="{Binding ConnectedClients, StringFormat='{0} clients'}" Style="{StaticResource MonoLabel}" />
-                <Label Text="HomeDeck Host 10.0.0" Style="{StaticResource MonoLabel}" HorizontalOptions="EndAndExpand" />
+                <Label Text="{Binding StatusMessage}" Style="{StaticResource MonoLabel}" LineBreakMode="TailTruncation" MaxLines="1" />
+                <Label Text="HomeDeck Host 10.0.0" Style="{StaticResource MonoLabel}" />
             </HorizontalStackLayout>
         </Border>
 
@@ -106,5 +110,9 @@
         <!-- ============ MONITOR SETUPS MODAL OVERLAY ============ -->
         <controls:MonitorSetupsPanel Grid.Row="0" Grid.RowSpan="3" Grid.ColumnSpan="3"
                                      x:Name="MonitorSetups" />
+
+        <!-- ============ PAIR PHONE MODAL OVERLAY ============ -->
+        <controls:PairingPanel Grid.Row="0" Grid.RowSpan="3" Grid.ColumnSpan="3"
+                               x:Name="PairingOverlay" />
     </Grid>
 </ContentPage>

@@ -23,15 +23,30 @@
             <Border BackgroundColor="#141417" Stroke="#1A1A1F" StrokeThickness="1" Padding="20">
                 <Border.StrokeShape><RoundRectangle CornerRadius="10" /></Border.StrokeShape>
                 <VerticalStackLayout Spacing="12">
-                    <Label Text="HOST URL" FontFamily="GeistMono" FontSize="10" TextColor="#5E5E66" />
+                    <Label Text="HOST URL" FontSize="10" TextColor="#5E5E66" />
                     <Entry Text="{Binding ServerUrl, Mode=TwoWay}"
-                           Placeholder="ws://lan-ip:8910/"
+                           Placeholder="ws://your-pc-ip:8910/"
                            TextColor="#ECECEF"
                            PlaceholderColor="#5E5E66"
                            BackgroundColor="#1B1B1F"
                            HeightRequest="42" />
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding NeedsPairing}">
+                        <Label Text="PAIRING CODE" FontSize="10" TextColor="#5E5E66" />
+                        <Entry Text="{Binding PairingCode, Mode=TwoWay}"
+                               Placeholder="000000"
+                               Keyboard="Numeric"
+                               MaxLength="6"
+                               TextColor="#ECECEF"
+                               PlaceholderColor="#5E5E66"
+                               BackgroundColor="#1B1B1F"
+                               HeightRequest="42" />
+                        <Label Text="On the PC, click Pair phone and type the code shown"
+                               FontSize="11"
+                               TextColor="#9A9AA3" />
+                    </VerticalStackLayout>
                     <Button Text="Connect"
                             Clicked="OnConnectClicked"
+                            IsEnabled="{Binding CanConnect}"
                             BackgroundColor="#A07CFF"
                             TextColor="White"
                             HeightRequest="44"
@@ -43,7 +58,7 @@
         </VerticalStackLayout>
 
         <!-- Footer version badge -->
-        <Label Grid.Row="2" Text="HomeDeck Mobile v2.0" FontFamily="GeistMono" FontSize="10" TextColor="#5E5E66" HorizontalOptions="Center" Margin="0,0,0,10" />
+        <Label Grid.Row="2" Text="HomeDeck Mobile" FontSize="10" TextColor="#5E5E66" HorizontalOptions="Center" Margin="0,0,0,10" />
     </Grid>
 
 </ContentPage>

@@ -22,7 +22,7 @@
             </CollectionView>
             <HorizontalStackLayout Grid.Row="1" Spacing="4">
                 <Label Text="📁" FontSize="11" />
-                <Label Text="{Binding Title}" FontSize="11" LineBreakMode="TailTruncation" MaxLines="1" HorizontalOptions="StartAndExpand" />
+                <Label Text="{Binding Title}" FontSize="11" LineBreakMode="TailTruncation" MaxLines="1" />
             </HorizontalStackLayout>
         </Grid>
     </Border>

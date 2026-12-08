@@ -20,22 +20,8 @@ public sealed class DisplayApplySetupAction : IAction
         if (setup is null)
             return Task.FromResult(ActionResult.Fail($"Setup not found: {setupId}"));
 
-        var current = displays.ListMonitors().ToDictionary(m => m.DeviceName, StringComparer.OrdinalIgnoreCase);
-
-        // Enable first, then disable so we don't hit "last attached monitor" guards.
-        foreach (var entry in setup.Entries.Where(e => e.IsEnabled))
-        {
-            if (current.TryGetValue(entry.DeviceName, out var monitor) && !monitor.IsAttached)
-                displays.EnableMonitor(entry.DeviceName);
-        }
-        current = displays.ListMonitors().ToDictionary(m => m.DeviceName, StringComparer.OrdinalIgnoreCase);
-        foreach (var entry in setup.Entries.Where(e => !e.IsEnabled))
-        {
-            if (current.TryGetValue(entry.DeviceName, out var monitor) && monitor.IsAttached)
-                displays.DisableMonitor(entry.DeviceName);
-        }
-
-        return Task.FromResult(ActionResult.Ok($"Applied setup '{setup.Name}'"));
+        // The applier enables before it disables and keeps going past a refused monitor.
+        return Task.FromResult(MonitorSetupApplier.Apply(displays, setup));
     }
 }
 

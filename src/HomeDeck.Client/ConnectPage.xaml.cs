@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using HomeDeck.Client.ViewModels;
 
 namespace HomeDeck.Client;
@@ -11,7 +12,28 @@ public partial class ConnectPage : ContentPage
         _viewModel = viewModel;
         BindingContext = _viewModel;
         InitializeComponent();
+    }
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+
+        if (_viewModel.IsConnected)
+        {
+            // Navigating from inside OnAppearing is unreliable, so queue it.
+            Dispatcher.Dispatch(ShowDeck);
+            return;
+        }
+
+        await _viewModel.TryAutoConnectAsync();
+    }
+
+    protected override void OnDisappearing()
+    {
+        _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        base.OnDisappearing();
     }
 
     private async void OnConnectClicked(object? sender, EventArgs e)
@@ -19,21 +41,18 @@ public partial class ConnectPage : ContentPage
         await _viewModel.ConnectAsync();
     }
 
-    private async void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(DeckViewModel.IsConnected) && _viewModel.IsConnected)
         {
-            // Transition directly to the Mobile Deck view upon successful connection
-            await MainThread.InvokeOnMainThreadAsync(async () =>
-            {
-                await Shell.Current.GoToAsync("//MobileDeckPage");
-            });
+            ShowDeck();
         }
     }
 
-    protected override void OnDisappearing()
+    private async void ShowDeck()
     {
+        // Unsubscribe first so repeated notifications cannot navigate twice.
         _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
-        base.OnDisappearing();
+        await Shell.Current.GoToAsync("//MobileDeckPage");
     }
 }

@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="HomeDeck.Host.Controls.PairingPanel"
+             x:Name="Root"
+             BackgroundColor="#CC000000"
+             IsVisible="False">
+
+    <Grid VerticalOptions="Center" HorizontalOptions="Center" WidthRequest="420" Margin="20">
+        <Border BackgroundColor="{StaticResource Surface}" Stroke="{StaticResource BorderStrong}" StrokeThickness="1" Padding="20">
+            <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
+            <VerticalStackLayout Spacing="14">
+
+                <!-- Title row -->
+                <Grid ColumnDefinitions="*,Auto">
+                    <Label Text="PAIR A PHONE" Style="{StaticResource EyebrowLabel}" VerticalOptions="Center" />
+                    <Button Grid.Column="1" Style="{StaticResource GhostButton}" Text="✕" Clicked="OnCloseClicked" VerticalOptions="Center" />
+                </Grid>
+
+                <!-- The code -->
+                <Label x:Name="CodeLabel"
+                       Text="------"
+                       FontSize="52"
+                       FontAttributes="Bold"
+                       CharacterSpacing="8"
+                       HorizontalOptions="Center"
+                       TextColor="{StaticResource TextPrimary}" />
+                <Label Text="Valid for 2 minutes, one phone"
+                       FontSize="12"
+                       HorizontalOptions="Center"
+                       TextColor="{StaticResource TextDim}" />
+                <Label x:Name="StatusLabel"
+                       FontSize="12"
+                       HorizontalOptions="Center"
+                       HorizontalTextAlignment="Center"
+                       TextColor="{StaticResource Accent}" />
+
+                <!-- Addresses to type on the phone -->
+                <Label Text="TYPE ONE OF THESE ON THE PHONE" Style="{StaticResource EyebrowLabel}" />
+                <Label x:Name="AddressesLabel" Style="{StaticResource MonoLabel}" FontSize="14" TextColor="{StaticResource TextPrimary}" />
+
+                <!-- Paired phones -->
+                <Label Text="PAIRED PHONES" Style="{StaticResource EyebrowLabel}" />
+                <CollectionView x:Name="DevicesList" HeightRequest="150" SelectionMode="None">
+                    <CollectionView.EmptyView>
+                        <Label Text="No phones paired yet" FontSize="12" TextColor="{StaticResource TextDim}" />
+                    </CollectionView.EmptyView>
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate>
+                            <Grid ColumnDefinitions="*,Auto" Padding="0,6" ColumnSpacing="8">
+                                <VerticalStackLayout Spacing="1" VerticalOptions="Center">
+                                    <Label Text="{Binding Name}" FontSize="12" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
+                                    <Label Text="{Binding PairedLocal, StringFormat='paired {0}'}" FontSize="9" TextColor="{StaticResource TextDim}" />
+                                </VerticalStackLayout>
+                                <Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Text="Remove" Clicked="OnRemoveClicked" />
+                            </Grid>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                </CollectionView>
+
+                <!-- Footer -->
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                    <Button Style="{StaticResource SecondaryButton}" Text="New code" Clicked="OnNewCodeClicked" />
+                    <Button Grid.Column="1" Style="{StaticResource PrimaryButton}" Text="Close" Clicked="OnCloseClicked" />
+                </Grid>
+            </VerticalStackLayout>
+        </Border>
+    </Grid>
+
+</ContentView>

@@ -42,6 +42,8 @@ public partial class HostTopBar : ContentView
 
     public event EventHandler<bool>? EditToggled;
 
+    public event EventHandler? PairPhoneRequested;
+
     public HostTopBar() => InitializeComponent();
 
     private void OnEditToggleClicked(object? sender, EventArgs e)
@@ -49,6 +51,8 @@ public partial class HostTopBar : ContentView
         Editing = !Editing;
         EditToggled?.Invoke(this, Editing);
     }
+
+    private void OnPairPhoneClicked(object? sender, EventArgs e) => PairPhoneRequested?.Invoke(this, EventArgs.Empty);
 
     private static void OnEditingChanged(BindableObject bindable, object oldValue, object newValue)
     {
@@ -73,6 +77,6 @@ public partial class HostTopBar : ContentView
     private async void OnConnectionPillTapped(object? sender, TappedEventArgs e)
     {
         var addresses = HostAddresses is { Count: > 0 } ? string.Join("\n", HostAddresses) : "None";
-        await Shell.Current.DisplayAlert("LAN Endpoints", $"Addresses:\n{addresses}", "OK");
+        await Shell.Current.DisplayAlertAsync("LAN Endpoints", $"Addresses:\n{addresses}", "OK");
     }
 }

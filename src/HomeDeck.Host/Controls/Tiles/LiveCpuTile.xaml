@@ -8,7 +8,7 @@
     <Border Style="{StaticResource TileBase}" HeightRequest="110" WidthRequest="110">
         <Grid RowDefinitions="Auto,Auto,*" Padding="10,8">
             <Label Grid.Row="0" Text="CPU" Style="{StaticResource EyebrowLabel}" />
-            <Label Grid.Row="1" x:Name="CpuValueLabel" Text="0%" FontFamily="GeistMono" FontSize="22" FontAttributes="Bold" TextColor="{StaticResource Accent}" />
+            <Label Grid.Row="1" x:Name="CpuValueLabel" Text="0%" FontSize="22" FontAttributes="Bold" TextColor="{StaticResource Accent}" />
             <GraphicsView Grid.Row="2" x:Name="Sparkline" HeightRequest="36" />
         </Grid>
     </Border>

@@ -8,7 +8,9 @@ namespace HomeDeck.Shared.Protocol;
 /// <c>"type"</c> discriminator so we never need to author an envelope by hand.
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
+[JsonDerivedType(typeof(ChallengeMessage), "challenge")]
 [JsonDerivedType(typeof(HelloMessage), "hello")]
+[JsonDerivedType(typeof(PairedMessage), "paired")]
 [JsonDerivedType(typeof(WelcomeMessage), "welcome")]
 [JsonDerivedType(typeof(PageMessage), "page")]
 [JsonDerivedType(typeof(ButtonPressMessage), "press")]
@@ -16,11 +18,24 @@ namespace HomeDeck.Shared.Protocol;
 [JsonDerivedType(typeof(ErrorMessage), "error")]
 public abstract record HomeDeckMessage;
 
-/// <summary>Sent by the client immediately after connecting.</summary>
+/// <summary>Server → client: first message on every socket. The client answers with a <see cref="HelloMessage"/>.</summary>
+/// <param name="ServerId">Stable id of this host; clients key their pairing tokens by it.</param>
+/// <param name="Nonce">Random bytes, base64. The client signs it with its token.</param>
+public sealed record ChallengeMessage(string ServerId, string Nonce) : HomeDeckMessage;
+
+/// <summary>
+/// Sent by the client after the challenge. <paramref name="Proof"/> is <see cref="PairingProof"/> for a stored token;
+/// <paramref name="PairingCode"/> is the six-digit code typed on the host, used only once.
+/// </summary>
 public sealed record HelloMessage(
     string ClientId,
     string ClientName,
-    string ProtocolVersion) : HomeDeckMessage;
+    string ProtocolVersion,
+    string? Proof = null,
+    string? PairingCode = null) : HomeDeckMessage;
+
+/// <summary>Server → client: this phone is paired now. Store the token; it is the only credential.</summary>
+public sealed record PairedMessage(string Token) : HomeDeckMessage;
 
 /// <summary>Server's reply to <see cref="HelloMessage"/>; tells the client which page to show.</summary>
 public sealed record WelcomeMessage(
