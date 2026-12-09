@@ -30,6 +30,8 @@ cd HomeDeck
 dotnet run --project src/HomeDeck.Host/HomeDeck.Host.csproj -c Release
 ```
 
+![A terminal cloning the repository and starting the PC app with dotnet run](media/setup-get-and-run.gif)
+
 The window shows your deck. The server listens on TCP port **8910**, or on the port set in `HOMEDECK_PORT` (see [Settings](#settings)).
 
 When Windows Firewall asks, allow HomeDeck on **private networks**. If you dismissed the prompt, add the rule from an administrator PowerShell:
@@ -54,6 +56,10 @@ The signed APK is at:
 src/HomeDeck.Client/bin/Release/net10.0-android/com.homedeck.client-Signed.apk
 ```
 
+![A terminal building the Android app and installing it on a phone with adb install](media/setup-build-phone-app.gif)
+
+The recording shows a repeat build, which takes a few seconds. Your first build downloads Android build tools and takes several minutes.
+
 It is signed with a local development key, which is enough for installing it yourself. Install it either way:
 
 - **USB:** enable Developer options and USB debugging on the phone, then run `adb install -r <path to the APK>`.
@@ -65,7 +71,11 @@ It is signed with a local development key, which is enough for installing it you
 2. On the phone, enter the address the PC shows, for example `192.168.1.20:8910`, and tap **Connect**. The `ws://` part is optional. If you leave out the port, 8910 is used, so type your port if you changed it.
 3. The phone says it is not paired and shows a **Pairing code** field. Enter the code and tap **Connect** again.
 
+![Recording: tapping Connect on the phone, clicking Pair phone on the PC, typing the code, and the deck appearing on the phone](media/setup-pair-phone.gif)
+
 ![The pairing window on the PC and the code field on the phone](images/pairing.png)
+
+The recording was made with an Android emulator, and the address in it (`192.168.1.20`) is an example. On your phone, type the address your PC shows.
 
 The code works for one phone and expires after two minutes. After five wrong codes the pairing window closes; click **New code**.
 

@@ -14,6 +14,8 @@ The screenshots show the example deck from [`examples/pages.json`](examples/page
 
 Click **Edit**. Changes are saved at once and sent to connected phones.
 
+![Recording: adding a Notes button in the PC editor with a name, icon, color and an action, and the button appearing on the phone](media/setup-add-button.gif)
+
 **Buttons**
 
 - **+ Add button** adds one at the end of the page and opens it for editing.

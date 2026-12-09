@@ -1,0 +1,8 @@
+[
+ {"x":53,"y":1029,"w":145,"h":14,"t0":0,"t1":999,"text":"ws://192.168.1.20:8910/","color":"0x8A8A92","size":12},
+ {"x":503,"y":553,"w":182,"h":21,"t0":4.2,"t1":10.35,"text":"ws://192.168.1.20:8910/","color":"0xEDEDEF","size":17},
+ {"x":503,"y":535,"w":182,"h":21,"t0":10.35,"t1":13.5,"text":"ws://192.168.1.20:8910/","color":"0xEDEDEF","size":17},
+ {"x":639,"y":460,"w":201,"h":18,"t0":10.4,"t1":13.5,"text":"Paired: Android phone","color":"0xA98BFF","size":17,"center":true},
+ {"x":503,"y":625,"w":165,"h":20,"t0":10.4,"t1":13.5,"text":"Android phone","color":"0xEDEDEF","size":17,"bold":true},
+ {"x":503,"y":646,"w":125,"h":13,"t0":10.4,"t1":13.5,"text":"paired just now","color":"0x9A9AA3","size":12}
+]
