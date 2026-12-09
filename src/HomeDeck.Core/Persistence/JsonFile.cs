@@ -1,7 +1,12 @@
-using System.Globalization;
+﻿using System.Globalization;
 using System.Text.Json;
 
 namespace HomeDeck.Core.Persistence;
+
+/// <summary>Why <see cref="JsonFile.Load{T}(string, Func{T}, Func{T, bool}, out JsonLoadFailure?)"/> did not use the file.</summary>
+/// <param name="Reason">Short technical reason, safe to log.</param>
+/// <param name="KeptCopyPath">Full path of the <c>.corrupt-</c> copy that was kept.</param>
+public sealed record JsonLoadFailure(string Reason, string KeptCopyPath);
 
 /// <summary>
 /// Reads and writes whole JSON documents without destroying the last good copy. Saves go to a temp
@@ -28,11 +33,19 @@ public static class JsonFile
     /// <paramref name="isValid"/> counts as the wrong shape: corrupt copy, then <paramref name="fallback"/>.
     /// </summary>
     public static T Load<T>(string path, Func<T> fallback, Func<T, bool> isValid) where T : class
+        => Load(path, fallback, isValid, out _);
+
+    /// <summary>
+    /// As <see cref="Load{T}(string, Func{T}, Func{T, bool})"/>, and <paramref name="failure"/> describes
+    /// why the file was not used (null when it was loaded, or was missing). Callers use it to log and warn.
+    /// </summary>
+    public static T Load<T>(string path, Func<T> fallback, Func<T, bool> isValid, out JsonLoadFailure? failure) where T : class
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         ArgumentNullException.ThrowIfNull(fallback);
         ArgumentNullException.ThrowIfNull(isValid);
 
+        failure = null;
         if (!File.Exists(path))
         {
             return fallback();
@@ -43,15 +56,15 @@ public static class JsonFile
         {
             value = JsonSerializer.Deserialize<T>(File.ReadAllText(path), Options);
         }
-        catch (JsonException)
+        catch (JsonException ex)
         {
-            KeepUnusableCopy(path);
+            failure = new JsonLoadFailure($"the file is not valid JSON: {ex.Message}", KeepUnusableCopy(path));
             return fallback();
         }
 
         if (value is null || !isValid(value))
         {
-            KeepUnusableCopy(path);
+            failure = new JsonLoadFailure("the file does not have the expected structure", KeepUnusableCopy(path));
             return fallback();
         }
 
@@ -112,7 +125,7 @@ public static class JsonFile
         }
     }
 
-    private static void KeepUnusableCopy(string path)
+    private static string KeepUnusableCopy(string path)
     {
         var stamp = DateTime.Now.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture);
         var copy = $"{path}.corrupt-{stamp}";
@@ -122,6 +135,7 @@ public static class JsonFile
         }
 
         File.Copy(path, copy);
+        return copy;
     }
 
     private static void DeleteLeftOverTemp(string temp)

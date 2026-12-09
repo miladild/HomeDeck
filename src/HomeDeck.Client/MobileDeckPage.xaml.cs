@@ -28,6 +28,7 @@ public partial class MobileDeckPage : ContentPage
         _viewModel.ReturnToConnectRequested -= OnReturnToConnectRequested;
         _viewModel.ReturnToConnectRequested += OnReturnToConnectRequested;
         DeviceDisplay.Current.KeepScreenOn = _viewModel.IsConnected;
+        ApplyColumns();
     }
 
     protected override void OnDisappearing()
@@ -45,12 +46,44 @@ public partial class MobileDeckPage : ContentPage
         {
             DeviceDisplay.Current.KeepScreenOn = _viewModel.IsConnected;
         }
+        else if (e.PropertyName == nameof(DeckViewModel.DisplayColumns))
+        {
+            ApplyColumns();
+        }
+    }
+
+    private void ApplyColumns()
+    {
+        if (DeckList.ItemsLayout is GridItemsLayout grid)
+        {
+            grid.Span = _viewModel.DisplayColumns;
+        }
     }
 
     private async void OnDisconnectClicked(object? sender, EventArgs e)
     {
         await _viewModel.DisconnectAsync();
         await Shell.Current.GoToAsync("//ConnectPage");
+    }
+
+    private async void OnOpenConnectClicked(object? sender, EventArgs e)
+        => await Shell.Current.GoToAsync("//ConnectPage");
+
+    // On a sub-page, system Back does what the on-screen Back tile does. Elsewhere it leaves the app.
+    protected override bool OnBackButtonPressed()
+    {
+        if (_viewModel.FindBackButton() is not { } back) return base.OnBackButtonPressed();
+
+        _ = PressBackAsync(back);
+        return true;
+    }
+
+    private async Task PressBackAsync(DeckButton back)
+    {
+        if (!await _viewModel.PressAsync(back))
+        {
+            await ShowBannerAsync("Not connected");
+        }
     }
 
     private async void OnButtonTapped(object? sender, TappedEventArgs e)

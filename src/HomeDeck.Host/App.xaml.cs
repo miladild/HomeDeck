@@ -42,7 +42,7 @@ public partial class App : Application
         {
             Console.Error.WriteLine($"[HomeDeck] startup failed: {ex}");
             System.Diagnostics.Debug.WriteLine($"[HomeDeck] startup failed: {ex}");
-            _services.GetRequiredService<ServerStatusViewModel>().ReportStartupFailure(ex.Message);
+            _services.GetRequiredService<ServerStatusViewModel>().ReportStartupFailure(ex);
         }
     }
 }

@@ -17,18 +17,30 @@
                     <Button Grid.Column="1" Style="{StaticResource GhostButton}" Text="✕" Clicked="OnCloseClicked" VerticalOptions="Center" />
                 </Grid>
 
+                <!-- Shown instead of the code when nothing is listening -->
+                <VerticalStackLayout x:Name="ServerDownSection" Spacing="6" IsVisible="False">
+                    <Label Text="The server is not running" FontSize="18" FontAttributes="Bold"
+                           HorizontalOptions="Center" TextColor="#E5484D" />
+                    <Label x:Name="ServerDownReason" FontSize="12" HorizontalTextAlignment="Center"
+                           TextColor="{StaticResource TextPrimary}" />
+                    <Label Text="Phones cannot connect or pair. Fix the cause, then restart HomeDeck."
+                           FontSize="12" HorizontalTextAlignment="Center" TextColor="{StaticResource TextDim}" />
+                </VerticalStackLayout>
+
                 <!-- The code -->
-                <Label x:Name="CodeLabel"
-                       Text="------"
-                       FontSize="52"
-                       FontAttributes="Bold"
-                       CharacterSpacing="8"
-                       HorizontalOptions="Center"
-                       TextColor="{StaticResource TextPrimary}" />
-                <Label Text="Valid for 2 minutes, one phone"
-                       FontSize="12"
-                       HorizontalOptions="Center"
-                       TextColor="{StaticResource TextDim}" />
+                <VerticalStackLayout x:Name="CodeSection" Spacing="14">
+                    <Label x:Name="CodeLabel"
+                           Text="------"
+                           FontSize="52"
+                           FontAttributes="Bold"
+                           CharacterSpacing="8"
+                           HorizontalOptions="Center"
+                           TextColor="{StaticResource TextPrimary}" />
+                    <Label x:Name="ValidityLabel" Text="Valid for 2 minutes, one phone"
+                           FontSize="12"
+                           HorizontalOptions="Center"
+                           TextColor="{StaticResource TextDim}" />
+                </VerticalStackLayout>
                 <Label x:Name="StatusLabel"
                        FontSize="12"
                        HorizontalOptions="Center"
@@ -36,8 +48,10 @@
                        TextColor="{StaticResource Accent}" />
 
                 <!-- Addresses to type on the phone -->
-                <Label Text="TYPE ONE OF THESE ON THE PHONE" Style="{StaticResource EyebrowLabel}" />
-                <Label x:Name="AddressesLabel" Style="{StaticResource MonoLabel}" FontSize="14" TextColor="{StaticResource TextPrimary}" />
+                <VerticalStackLayout x:Name="AddressSection" Spacing="14">
+                    <Label Text="TYPE ONE OF THESE ON THE PHONE" Style="{StaticResource EyebrowLabel}" />
+                    <Label x:Name="AddressesLabel" Style="{StaticResource MonoLabel}" FontSize="14" TextColor="{StaticResource TextPrimary}" />
+                </VerticalStackLayout>
 
                 <!-- Paired phones -->
                 <Label Text="PAIRED PHONES" Style="{StaticResource EyebrowLabel}" />
@@ -60,7 +74,7 @@
 
                 <!-- Footer -->
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-                    <Button Style="{StaticResource SecondaryButton}" Text="New code" Clicked="OnNewCodeClicked" />
+                    <Button x:Name="NewCodeButton" Style="{StaticResource SecondaryButton}" Text="New code" Clicked="OnNewCodeClicked" />
                     <Button Grid.Column="1" Style="{StaticResource PrimaryButton}" Text="Close" Clicked="OnCloseClicked" />
                 </Grid>
             </VerticalStackLayout>

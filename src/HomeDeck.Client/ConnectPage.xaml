@@ -5,15 +5,16 @@
              x:DataType="vm:DeckViewModel"
              x:Class="HomeDeck.Client.ConnectPage"
              BackgroundColor="#0C0C0E"
-             Title="Connect">
+             Title="Connect"
+             SafeAreaEdges="All">
 
+    <!-- Scrolls so that every control stays reachable in landscape and above the keyboard. -->
+    <ScrollView x:Name="FormScroll" SizeChanged="OnFormSizeChanged">
     <Grid RowDefinitions="Auto,*,Auto" Padding="24" RowSpacing="20">
         <!-- Header -->
         <VerticalStackLayout Grid.Row="0" Spacing="6" HorizontalOptions="Center" Margin="0,40,0,0">
-            <Border WidthRequest="48" HeightRequest="48" BackgroundColor="#251F3D" StrokeThickness="0">
-                <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
-                <Label Text="◇" FontSize="24" TextColor="#A07CFF" HorizontalOptions="Center" VerticalOptions="Center" />
-            </Border>
+            <Image Source="homedeck_logo.png" WidthRequest="48" HeightRequest="48" Aspect="AspectFit" HorizontalOptions="Center"
+                   SemanticProperties.Description="HomeDeck logo" />
             <Label Text="Connect to Host" FontSize="18" FontAttributes="Bold" TextColor="#ECECEF" HorizontalOptions="Center" />
             <Label Text="Ensure HomeDeck host is running on your LAN" FontSize="12" TextColor="#9A9AA3" HorizontalOptions="Center" />
         </VerticalStackLayout>
@@ -24,15 +25,25 @@
                 <Border.StrokeShape><RoundRectangle CornerRadius="10" /></Border.StrokeShape>
                 <VerticalStackLayout Spacing="12">
                     <Label Text="HOST URL" FontSize="10" TextColor="#5E5E66" />
-                    <Entry Text="{Binding ServerUrl, Mode=TwoWay}"
-                           Placeholder="ws://your-pc-ip:8910/"
+                    <Entry x:Name="UrlEntry"
+                           Text="{Binding ServerUrl, Mode=TwoWay}"
+                           Placeholder="192.168.1.20:8910"
+                           Keyboard="Url"
+                           IsSpellCheckEnabled="False"
+                           IsTextPredictionEnabled="False"
+                           ReturnType="Done"
+                           Completed="OnEntryCompleted"
                            TextColor="#ECECEF"
                            PlaceholderColor="#5E5E66"
                            BackgroundColor="#1B1B1F"
                            HeightRequest="42" />
                     <VerticalStackLayout Spacing="8" IsVisible="{Binding NeedsPairing}">
                         <Label Text="PAIRING CODE" FontSize="10" TextColor="#5E5E66" />
-                        <Entry Text="{Binding PairingCode, Mode=TwoWay}"
+                        <Entry x:Name="CodeEntry"
+                               Text="{Binding PairingCode, Mode=TwoWay}"
+                               ReturnType="Done"
+                               Completed="OnEntryCompleted"
+                               Focused="OnCodeFocused"
                                Placeholder="000000"
                                Keyboard="Numeric"
                                MaxLength="6"
@@ -44,7 +55,8 @@
                                FontSize="11"
                                TextColor="#9A9AA3" />
                     </VerticalStackLayout>
-                    <Button Text="Connect"
+                    <Button x:Name="ConnectButton"
+                            Text="Connect"
                             Clicked="OnConnectClicked"
                             IsEnabled="{Binding CanConnect}"
                             BackgroundColor="#A07CFF"
@@ -60,5 +72,6 @@
         <!-- Footer version badge -->
         <Label Grid.Row="2" Text="HomeDeck Mobile" FontSize="10" TextColor="#5E5E66" HorizontalOptions="Center" Margin="0,0,0,10" />
     </Grid>
+    </ScrollView>
 
 </ContentPage>

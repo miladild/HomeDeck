@@ -15,7 +15,8 @@
                     <DataTemplate x:DataType="models:DeckButton">
                         <Border BackgroundColor="{Binding Color, Converter={StaticResource TileBackgroundConverter}}" StrokeThickness="0" HeightRequest="20" WidthRequest="20">
                             <Border.StrokeShape><RoundRectangle CornerRadius="3" /></Border.StrokeShape>
-                            <Label Text="{Binding Icon}" FontSize="9" HorizontalOptions="Center" VerticalOptions="Center" TextColor="White" />
+                            <Label Text="{Binding Icon}" FontSize="9" HorizontalOptions="Center" VerticalOptions="Center"
+                                   TextColor="{Binding Color, Converter={StaticResource TileForegroundConverter}}" />
                         </Border>
                     </DataTemplate>
                 </CollectionView.ItemTemplate>

@@ -34,8 +34,8 @@ public static class MonitorSetupsPageFactory
 
         foreach (var monitor in monitors.OrderByDescending(m => m.IsAttached).ThenBy(m => m.WindowsIndex))
         {
-            var alias = aliases.TryGetValue(monitor.DeviceName, out var name) ? name : null;
-            tiles.Add(MonitorToggleTile(monitor, alias, tiles.Count));
+            // Only the listed name: an alias under one of the other names may belong to another monitor.
+            tiles.Add(MonitorToggleTile(monitor, aliases.GetValueOrDefault(monitor.DeviceName), tiles.Count));
         }
 
         foreach (var setup in setups.OrderByDescending(s => s.CreatedAtUtc))

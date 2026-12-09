@@ -85,6 +85,30 @@ public sealed class FileMonitorSetupStoreTests : IDisposable
     }
 
     [Fact]
+    public void Save_current_keeps_each_monitor_id()
+    {
+        const string id = @"\\?\DISPLAY#AAA0001#0&test&0&UID1#{class}";
+        var monitors = Monitors();
+
+        new FileMonitorSetupStore(_dir.Root).SaveCurrent("Desk", [monitors[0] with { MonitorId = id }, monitors[1]]);
+
+        var entries = Assert.Single(new FileMonitorSetupStore(_dir.Root).GetAll()).Entries;
+        Assert.Equal(new[] { id, null }, entries.Select(e => e.MonitorId));
+    }
+
+    [Fact]
+    public void Entries_saved_without_a_monitor_id_load_and_are_rewritten_without_one()
+    {
+        WriteLegacyArray();
+        var store = new FileMonitorSetupStore(_dir.Root);
+        Assert.All(Assert.Single(store.GetAll()).Entries, e => Assert.Null(e.MonitorId));
+
+        store.Rename("legacy1", "Office");
+
+        Assert.DoesNotContain("MonitorId", File.ReadAllText(SetupsPath));
+    }
+
+    [Fact]
     public async Task Overlapping_saves_get_distinct_default_names()
     {
         var store = new FileMonitorSetupStore(_dir.Root);

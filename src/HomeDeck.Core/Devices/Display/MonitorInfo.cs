@@ -13,4 +13,17 @@ public sealed record MonitorInfo(
     int Width,
     int Height,
     int WindowsIndex,
-    string? ConnectorKind);
+    string? ConnectorKind)
+{
+    /// <summary>
+    /// Identifies the monitor on its output, whatever source name it has and across restarts. Null when
+    /// Windows reports none.
+    /// </summary>
+    public string? MonitorId { get; init; }
+
+    /// <summary>
+    /// Unlisted source names that could drive this monitor. A saved tile or setup that uses one may have meant
+    /// another monitor, so it may turn this monitor on but never off. See <see cref="MonitorMatching"/>.
+    /// </summary>
+    public IReadOnlyList<string> OtherNames { get; init; } = [];
+}

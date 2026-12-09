@@ -41,29 +41,14 @@ public sealed class HomeDeckClientConnection : IHomeDeckClientConnection
     public event EventHandler<Page>? PageReceived;
     public event EventHandler<ErrorMessage>? ErrorReceived;
     public event EventHandler<PairingRejectedException>? PairingRejected;
+    public event EventHandler<Exception>? AttemptFailed;
 
     public async Task ConnectAsync(Uri url, string clientName, string? pairingCode, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(url);
         var code = string.IsNullOrWhiteSpace(pairingCode) ? null : pairingCode.Trim();
         var session = new Session(url, clientName, code);
-        Session? previous;
-        lock (_sync)
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            previous = _session;
-            _session = session;
-        }
-
-        await EndAsync(previous).ConfigureAwait(false);
-        SetState(session, ConnectionState.Connecting);
-        lock (_sync)
-        {
-            if (_session == session)
-            {
-                session.Loop = Task.Run(() => RunAsync(session), CancellationToken.None);
-            }
-        }
+        await StartAsync(session).ConfigureAwait(false);
 
         try
         {
@@ -82,6 +67,15 @@ public sealed class HomeDeckClientConnection : IHomeDeckClientConnection
             await EndAsync(session).ConfigureAwait(false);
             throw;
         }
+    }
+
+    public Task KeepConnectingAsync(Uri url, string clientName)
+    {
+        ArgumentNullException.ThrowIfNull(url);
+        var session = new Session(url, clientName, pairingCode: null);
+        // Nobody waits for the first attempt, so the loop treats it like any later reconnect.
+        session.First.TrySetResult();
+        return StartAsync(session);
     }
 
     public async Task<bool> PressAsync(string buttonId, CancellationToken cancellationToken)
@@ -116,7 +110,8 @@ public sealed class HomeDeckClientConnection : IHomeDeckClientConnection
                 return;
             }
             session.Suspended = true;
-            session.Wake = NewSignal();
+            // The loop may be waiting on the current signal, so it is replaced only once Resume has completed it.
+            EnsureOpenSignal(session);
             socket = session.Socket;
         }
 
@@ -172,6 +167,28 @@ public sealed class HomeDeckClientConnection : IHomeDeckClientConnection
         await DisconnectAsync().ConfigureAwait(false);
     }
 
+    /// <summary>Makes <paramref name="session"/> current, ends the one before it and starts its loop.</summary>
+    private async Task StartAsync(Session session)
+    {
+        Session? previous;
+        lock (_sync)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            previous = _session;
+            _session = session;
+        }
+
+        await EndAsync(previous).ConfigureAwait(false);
+        SetState(session, ConnectionState.Connecting);
+        lock (_sync)
+        {
+            if (_session == session)
+            {
+                session.Loop = Task.Run(() => RunAsync(session), CancellationToken.None);
+            }
+        }
+    }
+
     private async Task EndAsync(Session? session)
     {
         if (session is null)
@@ -208,6 +225,11 @@ public sealed class HomeDeckClientConnection : IHomeDeckClientConnection
                 {
                     session.Wake = NewSignal();
                     session.Attempt = attempt = CancellationTokenSource.CreateLinkedTokenSource(stop);
+                }
+                else
+                {
+                    // A completed signal here would make the wait below return at once, again and again.
+                    EnsureOpenSignal(session);
                 }
                 wake = session.Wake.Task;
             }
@@ -261,6 +283,10 @@ public sealed class HomeDeckClientConnection : IHomeDeckClientConnection
                     PairingRejected?.Invoke(this, rejected);
                     return;
                 }
+                else if (!cancelled)
+                {
+                    AttemptFailed?.Invoke(this, ex);
+                }
             }
             finally
             {
@@ -308,15 +334,15 @@ public sealed class HomeDeckClientConnection : IHomeDeckClientConnection
         }
         catch (OperationCanceledException) when (!attemptToken.IsCancellationRequested)
         {
-            throw new InvalidOperationException(OlderHostMessage);
+            throw new HostHandshakeException(OlderHostMessage);
         }
         if (first is null)
         {
-            throw new InvalidOperationException("The host closed the connection before the handshake finished.");
+            throw new HostHandshakeException("The host closed the connection before the handshake finished.");
         }
         if (first is not ChallengeMessage challenge)
         {
-            throw new InvalidOperationException(OlderHostMessage);
+            throw new HostHandshakeException(OlderHostMessage);
         }
 
         string? proof = null;
@@ -346,7 +372,7 @@ public sealed class HomeDeckClientConnection : IHomeDeckClientConnection
             var message = await ReceiveMessageAsync(socket, token).ConfigureAwait(false);
             if (message is null)
             {
-                throw new InvalidOperationException("The host closed the connection during pairing.");
+                throw new HostHandshakeException("The host closed the connection during pairing.");
             }
 
             switch (message)
@@ -511,6 +537,15 @@ public sealed class HomeDeckClientConnection : IHomeDeckClientConnection
     }
 
     private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    // Caller holds _sync. A signal that is still open is shared with the loop, so it must stay as it is.
+    private static void EnsureOpenSignal(Session session)
+    {
+        if (session.Wake.Task.IsCompleted)
+        {
+            session.Wake = NewSignal();
+        }
+    }
 
     private sealed class Session(Uri url, string clientName, string? pairingCode)
     {

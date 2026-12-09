@@ -32,7 +32,7 @@ public sealed class FileMonitorSetupStore : IMonitorSetupStore, IMonitorAliasSto
     {
         ArgumentNullException.ThrowIfNull(monitors);
         var entries = monitors
-            .Select(m => new MonitorSetupEntry(m.DeviceName, m.IsAttached))
+            .Select(m => new MonitorSetupEntry(m.DeviceName, m.IsAttached, m.MonitorId))
             .ToArray();
 
         // Naming and appending happen under one lock, so two saves never pick the same default name.

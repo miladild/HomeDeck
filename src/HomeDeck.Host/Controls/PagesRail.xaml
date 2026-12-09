@@ -6,9 +6,10 @@
              x:Name="Root"
              WidthRequest="220">
 
-    <Border BackgroundColor="{StaticResource Surface}"
-            Stroke="{StaticResource BorderSubtle}"
-            StrokeThickness="0,0,1,0">
+    <Grid BackgroundColor="{StaticResource Surface}">
+        <!-- Right hairline -->
+        <BoxView WidthRequest="1" HorizontalOptions="End" Color="{StaticResource BorderSubtle}" />
+
         <Grid RowDefinitions="Auto,Auto,*,Auto" RowSpacing="12" Padding="10,14">
 
             <!-- ============ PROFILE SWITCHER ============ -->
@@ -63,5 +64,5 @@
             </VerticalStackLayout>
 
         </Grid>
-    </Border>
+    </Grid>
 </ContentView>

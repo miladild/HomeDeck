@@ -27,6 +27,11 @@
     <Color x:Key="Gray900">#212121</Color>
     <Color x:Key="Gray950">#141414</Color>
 
+    <!-- App theme (dark). Same values as the PC app's Colors.xaml. Used by the Shell chrome in AppShell.xaml. -->
+    <Color x:Key="BgPrimary">#0C0C0E</Color>
+    <Color x:Key="TextPrimary">#ECECEF</Color>
+    <Color x:Key="TextDim">#9A9AA3</Color>
+
     <SolidColorBrush x:Key="PrimaryBrush" Color="{StaticResource Primary}"/>
     <SolidColorBrush x:Key="SecondaryBrush" Color="{StaticResource Secondary}"/>
     <SolidColorBrush x:Key="TertiaryBrush" Color="{StaticResource Tertiary}"/>

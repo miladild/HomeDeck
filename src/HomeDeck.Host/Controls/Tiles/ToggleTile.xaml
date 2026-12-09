@@ -10,7 +10,7 @@
             HeightRequest="110" WidthRequest="110">
         <Grid RowDefinitions="Auto,*,Auto" Padding="10">
             <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
-                <Label Text="{Binding Icon}" FontSize="18" TextColor="{StaticResource TextDim}" />
+                <Label Text="{Binding Icon}" FontSize="18" TextColor="{Binding Color, Converter={StaticResource TileForegroundConverter}}" />
                 <Border Grid.Column="1" Style="{StaticResource Pill}" Padding="8,2" HeightRequest="18">
                     <Label Text="{Binding State, Converter={StaticResource BoolToStateLabel}}" FontSize="9" TextColor="{StaticResource TextFaint}" />
                 </Border>

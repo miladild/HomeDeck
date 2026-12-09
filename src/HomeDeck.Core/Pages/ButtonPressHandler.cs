@@ -1,4 +1,4 @@
-using HomeDeck.Core.Actions;
+﻿using HomeDeck.Core.Actions;
 using HomeDeck.Shared.Models;
 using Microsoft.Extensions.Logging;
 
@@ -33,6 +33,13 @@ public sealed class ButtonPressHandler : IButtonPressHandler
             firstFailure ??= result;
         }
 
-        return firstFailure ?? ActionResult.Ok();
+        if (firstFailure is null)
+        {
+            return ActionResult.Ok();
+        }
+
+        // Name the tile, so the phone shows which one failed.
+        var label = string.IsNullOrWhiteSpace(button.Title) ? button.Id : button.Title;
+        return ActionResult.Fail($"Tile \"{label}\" failed: {firstFailure.Message ?? "the action did not finish."}");
     }
 }

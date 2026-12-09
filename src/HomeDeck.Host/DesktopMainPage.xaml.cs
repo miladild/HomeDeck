@@ -1,5 +1,7 @@
+using System.Reflection;
 using HomeDeck.Host.ViewModels;
 using HomeDeck.Shared.Models;
+using Microsoft.Maui.ApplicationModel;
 
 namespace HomeDeck.Host;
 
@@ -15,9 +17,25 @@ public partial class DesktopMainPage : ContentPage
 
         _viewModel.PropertyChanged += OnViewModelPropertyChanged;
 
+        VersionLabel.Text = $"HomeDeck Host {GetDisplayVersion()}";
+
         LeftRail.AddPageRequested += OnAddPageRequested;
         LeftRail.SetupsRequested += OnSetupsRequested;
         TileInspectorPane.Edited += (_, edit) => _ = _viewModel.SaveTileAsync(edit.Original, edit.Updated);
+    }
+
+    /// <summary>
+    /// The app version stamped at build time from ApplicationDisplayVersion, without any "+metadata" suffix.
+    /// </summary>
+    private static string GetDisplayVersion()
+    {
+        var informational = typeof(DesktopMainPage).Assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        if (string.IsNullOrWhiteSpace(informational))
+            return AppInfo.Current.VersionString;
+
+        var plus = informational.IndexOf('+');
+        return plus >= 0 ? informational[..plus] : informational;
     }
 
     private async void OnAddPageRequested(object? sender, EventArgs e)

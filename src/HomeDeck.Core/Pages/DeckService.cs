@@ -1,4 +1,4 @@
-using HomeDeck.Core.Actions;
+﻿using HomeDeck.Core.Actions;
 using HomeDeck.Core.Devices.Display;
 using HomeDeck.Shared.Models;
 using Microsoft.Extensions.Logging;
@@ -111,8 +111,9 @@ public sealed class DeckService : IDeckService
         }
         catch (Exception ex)
         {
+            // The exception message can hold PC paths, so it is not passed on.
             _logger.LogError(ex, "Could not open page {PageId}", pageId);
-            result = ActionResult.Fail(ex.Message);
+            result = ActionResult.Fail($"Could not open page \"{pageId}\". {WhatToCheck(ex)}");
         }
         finally
         {
@@ -148,10 +149,16 @@ public sealed class DeckService : IDeckService
         }
         catch (Exception ex)
         {
+            // The exception message can hold PC paths, so the phone is told the tile and what to check.
             _logger.LogError(ex, "Press for tile {ButtonId} failed", buttonId);
-            return ActionResult.Fail(ex.Message);
+            return ActionResult.Fail($"Tile \"{buttonId}\" failed. {WhatToCheck(ex)}");
         }
     }
+
+    private static string WhatToCheck(Exception ex) =>
+        ex is IOException or UnauthorizedAccessException
+            ? "Check that pages.json on the PC is not read-only or open in another program."
+            : "Check the tile's settings in pages.json on the PC.";
 
     private async Task<Page> BuildCurrentPageAsync(CancellationToken cancellationToken)
     {

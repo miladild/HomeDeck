@@ -5,7 +5,7 @@
              BackgroundColor="#CC000000"
              IsVisible="False">
 
-    <Grid VerticalOptions="Center" HorizontalOptions="Center" WidthRequest="460" HeightRequest="580" Margin="20">
+    <Grid VerticalOptions="Center" HorizontalOptions="Center" WidthRequest="460" HeightRequest="640" Margin="20">
         <Border BackgroundColor="{StaticResource Surface}" Stroke="{StaticResource BorderStrong}" StrokeThickness="1" Padding="16">
             <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
             <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="12">
@@ -18,22 +18,17 @@
                     <VerticalStackLayout Spacing="4">
                         <Label Text="CONNECTED MONITORS" Style="{StaticResource EyebrowLabel}" FontSize="9" />
                         <Label x:Name="StatusLabel" FontSize="11" TextColor="{StaticResource TextDim}" />
-                        <CollectionView x:Name="MonitorsList" SelectionMode="None">
+                        <CollectionView x:Name="MonitorsList" SelectionMode="None" MaximumHeightRequest="300">
                             <CollectionView.ItemTemplate>
                                 <DataTemplate>
                                     <Grid ColumnDefinitions="10,*,Auto" Padding="4,6" ColumnSpacing="10">
                                         <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
                                             <Label Text="{Binding FriendlyName}" FontSize="12" TextColor="{StaticResource TextPrimary}" />
-                                            <Label Text="{Binding ConnectorKind}" FontSize="9" TextColor="{StaticResource TextDim}" />
+                                            <Label Text="{Binding Detail}" FontSize="9" TextColor="{StaticResource TextDim}" />
                                         </VerticalStackLayout>
-                                        <Button Grid.Column="2" Style="{StaticResource GhostButton}" FontSize="11" Text="Turn on"
-                                                Clicked="OnMonitorToggleClicked">
-                                            <Button.Triggers>
-                                                <DataTrigger TargetType="Button" Binding="{Binding IsAttached}" Value="True">
-                                                    <Setter Property="Text" Value="Turn off" />
-                                                </DataTrigger>
-                                            </Button.Triggers>
-                                        </Button>
+                                        <Button Grid.Column="2" Style="{StaticResource GhostButton}" FontSize="11"
+                                                Text="{Binding ToggleText}" IsVisible="{Binding CanToggle}"
+                                                Clicked="OnMonitorToggleClicked" />
                                     </Grid>
                                 </DataTemplate>
                             </CollectionView.ItemTemplate>
@@ -43,10 +38,10 @@
                         </CollectionView>
                     </VerticalStackLayout>
                 </Border>
-                <CollectionView Grid.Row="2" x:Name="SetupsList" SelectionMode="None">
-                    <CollectionView.Header>
-                        <Label Text="SAVED SETUPS" Style="{StaticResource EyebrowLabel}" FontSize="9" Padding="0,4,0,4" />
-                    </CollectionView.Header>
+                <!-- The heading sits outside the list: a CollectionView header is drawn under its EmptyView on Windows. -->
+                <Grid Grid.Row="2" RowDefinitions="Auto,*" RowSpacing="4">
+                <Label Text="SAVED SETUPS" Style="{StaticResource EyebrowLabel}" FontSize="9" />
+                <CollectionView Grid.Row="1" x:Name="SetupsList" SelectionMode="None">
                     <CollectionView.ItemTemplate>
                         <DataTemplate>
                             <Grid ColumnDefinitions="*,Auto,Auto,Auto" Padding="4,6" ColumnSpacing="6">
@@ -64,6 +59,7 @@
                         <Label Text="No saved setups yet." FontSize="11" TextColor="{StaticResource TextFaint}" Padding="4,6" />
                     </CollectionView.EmptyView>
                 </CollectionView>
+                </Grid>
                 <Grid Grid.Row="3" ColumnDefinitions="*,Auto" ColumnSpacing="8">
                     <Entry x:Name="SetupNameEntry" Placeholder="New setup name..." Style="{StaticResource HdEntry}" />
                     <Button Grid.Column="1" Style="{StaticResource PrimaryButton}" Text="Save Current" FontSize="11" Clicked="OnSaveSetupClicked" />

@@ -16,6 +16,7 @@ HomeDeck lets a phone run actions on your PC, so it is worth knowing exactly wha
 - Peers must come from loopback, private, link-local or carrier-grade NAT address ranges.
 - Requests that carry a browser `Origin` header are refused, so a web page cannot drive your deck.
 - Messages are capped at 64 KB, and handshakes and sends time out.
+- The page sent to a phone holds its name and grid and, for each tile, the id, position, title, icon, color, display flags, action ids and the target of open-page actions. Other action parameters, such as launch paths and arguments, are not in it, though the message for a failed press can name the hotkey or monitor involved.
 
 ## What it does not protect against
 

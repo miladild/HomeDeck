@@ -6,13 +6,13 @@
   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
   IgnorableNamespaces="uap rescap">
 
-  <Identity Name="maui-package-name-placeholder" Publisher="CN=User Name" Version="0.0.0.0" />
+  <Identity Name="maui-package-name-placeholder" Publisher="CN=HomeDeck" Version="0.0.0.0" />
 
   <mp:PhoneIdentity PhoneProductId="D824C0DB-8326-4B2B-B6D3-F3DDE5BCDF91" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 
   <Properties>
     <DisplayName>$placeholder$</DisplayName>
-    <PublisherDisplayName>User Name</PublisherDisplayName>
+    <PublisherDisplayName>HomeDeck Client</PublisherDisplayName>
     <Logo>$placeholder$.png</Logo>
   </Properties>
 

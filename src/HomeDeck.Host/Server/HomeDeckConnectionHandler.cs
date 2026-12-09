@@ -44,7 +44,7 @@ public sealed class HomeDeckConnectionHandler : IConnectionHandler
                     await connection.SendAsync(
                         new WelcomeMessage(_options.ServerId, _options.ServerName, ProtocolVersion.Current, page.Id),
                         cancellationToken).ConfigureAwait(false);
-                    await connection.SendAsync(new PageMessage(page), cancellationToken).ConfigureAwait(false);
+                    await connection.SendAsync(new PageMessage(PhonePage.From(page)), cancellationToken).ConfigureAwait(false);
                     break;
                 }
             case ButtonPressMessage press:
