@@ -26,25 +26,64 @@ public sealed class DisplayController : IDisplayController
     private readonly ILogger<DisplayController> _logger;
     private readonly ConcurrentDictionary<string, Win32Display.DEVMODE> _lastKnownModes =
         new(StringComparer.OrdinalIgnoreCase);
+    private readonly ConcurrentDictionary<DisplayTargetId, string> _lastActiveSources = new();
+    private readonly IMonitorSetupStore? _setups;
+    private readonly IMonitorAliasStore? _aliases;
 
-    public DisplayController(ILogger<DisplayController> logger)
+    public DisplayController(
+        ILogger<DisplayController> logger,
+        IMonitorSetupStore? setups = null,
+        IMonitorAliasStore? aliases = null)
     {
         _logger = logger;
+        _setups = setups;
+        _aliases = aliases;
     }
 
     /// <summary>
     /// Per-source metadata harvested from CCD: the Windows-style 1-based index, the
-    /// EDID-derived monitor name, and a connector kind ("HDMI", "USB", etc.).
+    /// EDID-derived monitor name, a connector kind ("HDMI", "USB", etc.), the monitor's device path and
+    /// the other source names that stand for it.
     /// </summary>
-    private sealed record CcdSourceInfo(int WindowsIndex, string? FriendlyName, string? ConnectorKind);
+    private sealed record CcdSourceInfo(
+        int WindowsIndex,
+        string? FriendlyName,
+        string? ConnectorKind,
+        string? MonitorId,
+        IReadOnlyList<string> OtherNames);
 
-    public IReadOnlyList<MonitorInfo> ListMonitors()
+    /// <summary>
+    /// <see cref="Sources"/> has one source name per physical monitor. <see cref="HiddenNames"/> maps the
+    /// other names of those monitors to the listed one.
+    /// </summary>
+    private sealed record CcdLayout(
+        Dictionary<string, CcdSourceInfo> Sources,
+        Dictionary<string, string> HiddenNames);
+
+    public IReadOnlyList<MonitorInfo> ListMonitors() => ListMonitors(TryGetCcdLayout());
+
+    /// <summary>
+    /// Lists monitors for a change to <paramref name="deviceName"/>. A saved tile or setup may use a name
+    /// that is no longer listed, so such a name is replaced with the one its monitor is listed under.
+    /// </summary>
+    private IReadOnlyList<MonitorInfo> ListMonitorsFor(ref string deviceName)
+    {
+        var layout = TryGetCcdLayout();
+        if (layout is not null && layout.HiddenNames.TryGetValue(deviceName, out var listedName))
+        {
+            deviceName = listedName;
+        }
+
+        return ListMonitors(layout);
+    }
+
+    private IReadOnlyList<MonitorInfo> ListMonitors(CcdLayout? layout)
     {
         // "Real" = the OS has a CCD path for it. Phantoms (unconnected GPU outputs Windows still
         // remembers in the registry) don't get a path and would otherwise pollute the deck.
         // Critically, this also keeps a monitor in the list immediately after CCD-detach so it
         // stays toggleable; a width/registry-mode based filter loses the row right after disable.
-        var ccdInfo = TryGetCcdSourceInfo();
+        var ccdInfo = layout?.Sources;
 
         var results = new List<MonitorInfo>();
         var device = NewDisplayDevice();
@@ -122,7 +161,11 @@ public sealed class DisplayController : IDisplayController
                 Width: width,
                 Height: height,
                 WindowsIndex: index,
-                ConnectorKind: ccd?.ConnectorKind));
+                ConnectorKind: ccd?.ConnectorKind)
+            {
+                MonitorId = ccd?.MonitorId,
+                OtherNames = ccd?.OtherNames ?? [],
+            });
 
             device = NewDisplayDevice();
         }
@@ -131,19 +174,19 @@ public sealed class DisplayController : IDisplayController
     }
 
     /// <summary>
-    /// Builds a map from <c>\\.\DISPLAYn</c> source name to its CCD metadata. Includes
-    /// only paths whose target is physically connected (active path, or inactive but the
-    /// monitor is still plugged in). The Windows-style index follows the path-array order
-    /// so the numbers match Settings → Display ("1, 2, 3, …"). Returns <c>null</c> if the
-    /// CCD query fails so the caller can fall back.
+    /// Reads the CCD paths and keeps one <c>\\.\DISPLAYn</c> source name per physical monitor. Includes
+    /// only paths whose target is physically connected (active path, or inactive but the monitor is
+    /// still plugged in). The Windows-style index follows the order in which monitors first appear in
+    /// the path array ("1, 2, 3, …"). Returns <c>null</c> if the CCD query fails so the caller can
+    /// fall back.
     /// </summary>
-    private static Dictionary<string, CcdSourceInfo>? TryGetCcdSourceInfo()
+    private CcdLayout? TryGetCcdLayout()
     {
         try
         {
             var (paths, _) = QueryAllPaths();
-            var map = new Dictionary<string, CcdSourceInfo>(StringComparer.OrdinalIgnoreCase);
-            var nextIndex = 1;
+            var candidates = new List<DisplayPath>();
+            var adapters = new Dictionary<DisplayTargetId, Win32Ccd.LUID>();
             foreach (var p in paths)
             {
                 var isActive = (p.flags & Win32Ccd.DISPLAYCONFIG_PATH_ACTIVE) != 0;
@@ -151,13 +194,32 @@ public sealed class DisplayController : IDisplayController
                     continue;
 
                 var sourceName = TryGetSourceGdiName(p.sourceInfo.adapterId, p.sourceInfo.id);
-                if (string.IsNullOrWhiteSpace(sourceName) || map.ContainsKey(sourceName))
+                if (string.IsNullOrWhiteSpace(sourceName))
                     continue;
 
-                var (friendly, connector) = TryGetTargetDetails(p.targetInfo.adapterId, p.targetInfo.id);
-                map[sourceName] = new CcdSourceInfo(nextIndex++, friendly, connector);
+                var adapter = p.targetInfo.adapterId;
+                var target = new DisplayTargetId(((long)adapter.HighPart << 32) | adapter.LowPart, p.targetInfo.id);
+                adapters[target] = adapter;
+                candidates.Add(new DisplayPath(target, sourceName, isActive));
+                if (isActive)
+                {
+                    _lastActiveSources[target] = sourceName;
+                }
             }
-            return map.Count > 0 ? map : null;
+
+            var sources = new Dictionary<string, CcdSourceInfo>(StringComparer.OrdinalIgnoreCase);
+            var hiddenNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var monitor in MonitorPathGrouping.Group(candidates, CanAttemptAttach, ReadSourcePreferences()))
+            {
+                var (friendly, connector, devicePath) = TryGetTargetDetails(adapters[monitor.Target], monitor.Target.TargetId);
+                sources[monitor.DeviceName] = new CcdSourceInfo(
+                    monitor.WindowsIndex, friendly, connector, devicePath, monitor.HiddenNames);
+                foreach (var hidden in monitor.HiddenNames)
+                {
+                    hiddenNames[hidden] = monitor.DeviceName;
+                }
+            }
+            return sources.Count > 0 ? new CcdLayout(sources, hiddenNames) : null;
         }
         catch
         {
@@ -165,7 +227,26 @@ public sealed class DisplayController : IDisplayController
         }
     }
 
-    private static (string? FriendlyName, string? ConnectorKind) TryGetTargetDetails(Win32Ccd.LUID adapterId, uint targetId)
+    private SourcePreferences ReadSourcePreferences()
+    {
+        var turnedOn = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var aliased = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            turnedOn.UnionWith(_setups?.GetAll().SelectMany(s => s.Entries).Where(e => e.IsEnabled).Select(e => e.DeviceName) ?? []);
+            aliased.UnionWith(_aliases?.GetAllAliases().Keys ?? []);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Preferences only decide which name a monitor is listed under, so listing carries on without them.
+            _logger.LogDebug(ex, "Could not read saved monitor setups");
+        }
+
+        return new SourcePreferences(turnedOn, _lastActiveSources, aliased);
+    }
+
+    private static (string? FriendlyName, string? ConnectorKind, string? DevicePath) TryGetTargetDetails(
+        Win32Ccd.LUID adapterId, uint targetId)
     {
         var packet = new Win32Ccd.DISPLAYCONFIG_TARGET_DEVICE_NAME
         {
@@ -182,11 +263,12 @@ public sealed class DisplayController : IDisplayController
 
         if (Win32Ccd.DisplayConfigGetDeviceInfo(ref packet) != Win32Ccd.ERROR_SUCCESS)
         {
-            return (null, null);
+            return (null, null, null);
         }
 
         var friendly = string.IsNullOrWhiteSpace(packet.monitorFriendlyDeviceName) ? null : packet.monitorFriendlyDeviceName;
-        return (friendly, OutputTechnologyName(packet.outputTechnology));
+        var devicePath = string.IsNullOrWhiteSpace(packet.monitorDevicePath) ? null : packet.monitorDevicePath;
+        return (friendly, OutputTechnologyName(packet.outputTechnology), devicePath);
     }
 
     private static string? OutputTechnologyName(uint tech) => tech switch
@@ -218,7 +300,7 @@ public sealed class DisplayController : IDisplayController
 
     private void DisableMonitorCore(string deviceName)
     {
-        var monitors = ListMonitors();
+        var monitors = ListMonitorsFor(ref deviceName);
         var target = monitors.FirstOrDefault(m => string.Equals(m.DeviceName, deviceName, StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidOperationException($"Monitor not found: {deviceName}");
 
@@ -258,7 +340,7 @@ public sealed class DisplayController : IDisplayController
 
     private void EnableMonitorCore(string deviceName)
     {
-        var monitors = ListMonitors();
+        var monitors = ListMonitorsFor(ref deviceName);
         var target = monitors.FirstOrDefault(m => string.Equals(m.DeviceName, deviceName, StringComparison.OrdinalIgnoreCase));
         if (target?.IsAttached == true)
         {
@@ -276,14 +358,14 @@ public sealed class DisplayController : IDisplayController
     private bool CanAttemptAttach(string deviceName)
     {
         _lastKnownModes.TryGetValue(deviceName, out var cachedMode);
-        return TryLoadDevModeForAttach(deviceName, cachedMode, out _);
+        return TryLoadDevModeForAttach(deviceName, cachedMode, out _, out _);
     }
 
     public bool ToggleMonitor(string deviceName)
     {
         lock (_topologyLock)
         {
-            var monitors = ListMonitors();
+            var monitors = ListMonitorsFor(ref deviceName);
             var target = monitors.FirstOrDefault(m => string.Equals(m.DeviceName, deviceName, StringComparison.OrdinalIgnoreCase))
                 ?? throw new InvalidOperationException($"Monitor not found: {deviceName}");
 
@@ -533,29 +615,32 @@ public sealed class DisplayController : IDisplayController
     /// </summary>
     private void AttachWithChangeDisplaySettings(string deviceName, Win32Display.DEVMODE cachedMode)
     {
-        if (!TryLoadDevModeForAttach(deviceName, cachedMode, out var dm))
+        if (!TryLoadDevModeForAttach(deviceName, cachedMode, out var dm, out var fromModeList))
         {
             throw new InvalidOperationException(
                 $"No saved mode for {deviceName}; Windows has nothing to re-attach with. " +
                 "Enable the monitor once via Settings → Display so the OS records a mode.");
         }
+        if (fromModeList)
+        {
+            PlaceRightOfDesktop(ref dm);
+        }
 
         // Retry with progressively looser field sets. Many drivers reject stale
         // frequency/BPP or position after detach (BADMODE) but accept width/height-only.
-        if (!TryStageAttach(deviceName, ref dm, out var stageCode))
+        var staged = TryStageAttach(deviceName, ref dm, out var stageCode);
+
+        // If the cached/registry mode is stale, try a driver-advertised mode from the
+        // mode list (what Windows Settings effectively does when you choose Extend).
+        if (!staged && TryGetBestEnumeratedDevMode(deviceName, out var enumerated))
         {
-            // If the cached/registry mode is stale, try a driver-advertised mode from the
-            // mode list (what Windows Settings effectively does when you choose Extend).
-            if (TryGetBestEnumeratedDevMode(deviceName, out var enumerated) &&
-                TryStageAttach(deviceName, ref enumerated, out stageCode))
-            {
-                dm = enumerated;
-            }
-            else
-            {
-                throw new InvalidOperationException(
-                    $"Failed to stage attach for {deviceName}: {DescribeDispChange(stageCode)}.");
-            }
+            PlaceRightOfDesktop(ref enumerated);
+            staged = TryStageAttach(deviceName, ref enumerated, out stageCode);
+        }
+        if (!staged)
+        {
+            throw new InvalidOperationException(
+                $"Failed to stage attach for {deviceName}: {DescribeDispChange(stageCode)}.");
         }
 
         // Apply all staged changes.
@@ -565,6 +650,28 @@ public sealed class DisplayController : IDisplayController
             throw new InvalidOperationException(
                 $"Failed to apply attach for {deviceName}: {DescribeDispChange(apply)}.");
         }
+    }
+
+    /// <summary>
+    /// Modes from the driver's list carry no position, which would stage the monitor at (0,0), on top of
+    /// the primary one.
+    /// </summary>
+    private static void PlaceRightOfDesktop(ref Win32Display.DEVMODE dm)
+    {
+        var attached = new List<DesktopArea>();
+        var device = NewDisplayDevice();
+        for (uint i = 0; Win32Display.EnumDisplayDevices(null, i, ref device, 0); i++)
+        {
+            if ((device.StateFlags & Win32Display.DISPLAY_DEVICE_ATTACHED_TO_DESKTOP) != 0
+                && (device.StateFlags & Win32Display.DISPLAY_DEVICE_MIRRORING_DRIVER) == 0
+                && TryGetCurrentDevMode(device.DeviceName, out var mode))
+            {
+                attached.Add(new DesktopArea(mode.dmPositionX, mode.dmPositionY, mode.dmPelsWidth, mode.dmPelsHeight));
+            }
+            device = NewDisplayDevice();
+        }
+
+        (dm.dmPositionX, dm.dmPositionY) = DisplayPlacement.RightOfDesktop(attached);
     }
 
     private static bool TryStageAttach(
@@ -600,9 +707,12 @@ public sealed class DisplayController : IDisplayController
     /// Loads the most useful DEVMODE we can find for re-attach: registry first (Windows'
     /// last-known-good for this monitor), then current settings as a fallback. Requires
     /// non-zero pixel dimensions; without them ChangeDisplaySettingsEx will reject.
+    /// <paramref name="fromModeList"/> says the mode is from the driver's list and so has no position.
     /// </summary>
-    private static bool TryLoadDevModeForAttach(string deviceName, Win32Display.DEVMODE preferred, out Win32Display.DEVMODE dm)
+    private static bool TryLoadDevModeForAttach(
+        string deviceName, Win32Display.DEVMODE preferred, out Win32Display.DEVMODE dm, out bool fromModeList)
     {
+        fromModeList = false;
         if (preferred.dmPelsWidth > 0 && preferred.dmPelsHeight > 0)
         {
             dm = preferred;
@@ -623,6 +733,7 @@ public sealed class DisplayController : IDisplayController
             return true;
         }
 
+        fromModeList = true;
         return TryGetBestEnumeratedDevMode(deviceName, out dm);
     }
 

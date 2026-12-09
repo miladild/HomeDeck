@@ -75,12 +75,174 @@ public sealed class MonitorSetupApplierTests
         Assert.Empty(displays.Calls);
     }
 
+    [Theory]
+    [InlineData(false, true, "enable:DISPLAY1")]
+    [InlineData(true, false, "disable:DISPLAY1")]
+    public void An_entry_under_another_name_of_a_monitor_changes_that_monitor(bool attached, bool wanted, string call)
+    {
+        var displays = new FakeDisplayController(
+            Monitor("DISPLAY2", 1, primary: true, attached: true),
+            Monitor("DISPLAY1", 2, primary: false, attached: attached) with { OtherNames = ["DISPLAY3", "DISPLAY4"] });
+
+        var result = MonitorSetupApplier.Apply(displays, Setup(("display3", wanted)));
+
+        Assert.True(result.Success);
+        Assert.Equal(new[] { call }, displays.Calls);
+    }
+
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void Entries_that_disagree_about_one_monitor_leave_it_on(bool listedWanted, bool otherWanted)
+    {
+        var displays = new FakeDisplayController(
+            Monitor("DISPLAY2", 1, primary: true, attached: true),
+            Monitor("DISPLAY1", 2, primary: false, attached: true) with { OtherNames = ["DISPLAY3"] });
+
+        var result = MonitorSetupApplier.Apply(displays, Setup(("DISPLAY1", listedWanted), ("DISPLAY3", otherWanted)));
+
+        Assert.True(result.Success);
+        Assert.Empty(displays.Calls);
+    }
+
+    [Fact]
+    public void Entries_that_disagree_about_a_monitor_that_is_off_turn_it_on_once()
+    {
+        var displays = new FakeDisplayController(
+            Monitor("DISPLAY2", 1, primary: true, attached: true),
+            Monitor("DISPLAY1", 2, primary: false, attached: false) with { OtherNames = ["DISPLAY3"] });
+
+        MonitorSetupApplier.Apply(displays, Setup(("DISPLAY1", false), ("DISPLAY3", true)));
+
+        Assert.Equal(new[] { "enable:DISPLAY1" }, displays.Calls);
+    }
+
+    [Fact]
+    public void A_saved_id_finds_the_monitor_under_a_new_name()
+    {
+        // The two monitors have swapped source names since the setup was saved.
+        var displays = new FakeDisplayController(
+            Monitor("DISPLAY2", 1, primary: true, attached: true) with { MonitorId = Id("AAA0001", 1) },
+            Monitor("DISPLAY1", 2, primary: false, attached: true) with { MonitorId = Id("BBB0002", 2) });
+
+        var result = MonitorSetupApplier.Apply(displays, Setup(
+            new MonitorSetupEntry("DISPLAY1", true, Id("AAA0001", 1)),
+            new MonitorSetupEntry("DISPLAY2", false, Id("BBB0002", 2))));
+
+        Assert.True(result.Success);
+        Assert.Equal(new[] { "disable:DISPLAY1" }, displays.Calls);
+    }
+
+    [Fact]
+    public void A_monitor_that_has_a_new_id_is_still_found_by_name()
+    {
+        var displays = new FakeDisplayController(
+            Monitor("DISPLAY1", 1, primary: true, attached: true),
+            Monitor("DISPLAY2", 2, primary: false, attached: true) with { MonitorId = Id("BBB0002", 7) });
+
+        MonitorSetupApplier.Apply(displays, Setup(new MonitorSetupEntry("DISPLAY2", false, Id("BBB0002", 2))));
+
+        Assert.Equal(new[] { "disable:DISPLAY2" }, displays.Calls);
+    }
+
+    [Fact]
+    public void A_different_model_under_a_saved_name_is_left_alone()
+    {
+        var displays = new FakeDisplayController(
+            Monitor("DISPLAY1", 1, primary: true, attached: true),
+            Monitor("DISPLAY2", 2, primary: false, attached: true) with { MonitorId = Id("CCC0003", 3) });
+
+        var result = MonitorSetupApplier.Apply(displays, Setup(new MonitorSetupEntry("DISPLAY2", false, Id("BBB0002", 2))));
+
+        Assert.True(result.Success);
+        Assert.Empty(displays.Calls);
+    }
+
+    [Fact]
+    public void An_unplugged_monitors_entry_does_not_override_the_entry_with_the_listed_id()
+    {
+        // The missing monitor was saved as on, under a name an identical one now has.
+        var displays = new FakeDisplayController(
+            Monitor("DISPLAY1", 1, primary: true, attached: true),
+            Monitor("DISPLAY2", 2, primary: false, attached: true) with { MonitorId = Id("BBB0002", 2) });
+
+        MonitorSetupApplier.Apply(displays, Setup(
+            new MonitorSetupEntry("DISPLAY2", true, Id("BBB0002", 9)),
+            new MonitorSetupEntry("DISPLAY3", false, Id("BBB0002", 2))));
+
+        Assert.Equal(new[] { "disable:DISPLAY2" }, displays.Calls);
+    }
+
+    [Fact]
+    public void A_monitor_that_moves_to_another_name_while_applying_is_followed()
+    {
+        var displays = new FakeDisplayController(
+            Monitor("DISPLAY1", 1, primary: true, attached: true),
+            Monitor("DISPLAY2", 2, primary: false, attached: false) with { MonitorId = Id("AAA0001", 1) },
+            Monitor("DISPLAY3", 3, primary: false, attached: false) with { MonitorId = Id("BBB0002", 2) });
+        displays.AfterEnable = monitors =>
+        {
+            if (!monitors[2].IsAttached)
+            {
+                monitors[2] = monitors[2] with { DeviceName = "DISPLAY4" };
+            }
+        };
+
+        MonitorSetupApplier.Apply(displays, Setup(
+            new MonitorSetupEntry("DISPLAY2", true, Id("AAA0001", 1)),
+            new MonitorSetupEntry("DISPLAY3", true, Id("BBB0002", 2))));
+
+        Assert.Equal(new[] { "enable:DISPLAY2", "enable:DISPLAY4" }, displays.Calls);
+    }
+
+    [Theory]
+    [InlineData("DISPLAY1", null)]
+    [InlineData("DISPLAY3", null)]
+    [InlineData("DISPLAY9", "AAA0001")]
+    public void The_primary_monitor_stays_on_however_a_setup_names_it(string name, string? model)
+    {
+        var displays = new FakeDisplayController(
+            Monitor("DISPLAY1", 1, primary: true, attached: true) with
+            {
+                MonitorId = Id("AAA0001", 1),
+                OtherNames = ["DISPLAY3"],
+            },
+            Monitor("DISPLAY2", 2, primary: false, attached: true));
+
+        var result = MonitorSetupApplier.Apply(
+            displays, Setup(new MonitorSetupEntry(name, false, model is null ? null : Id(model, 1))));
+
+        Assert.False(result.Success);
+        Assert.Contains("primary", Message(result));
+        Assert.True(displays.IsAttached("DISPLAY1"));
+    }
+
+    [Fact]
+    public void The_last_attached_monitor_stays_on_when_a_setup_turns_everything_off()
+    {
+        var displays = new FakeDisplayController(
+            Monitor("DISPLAY1", 1, primary: false, attached: true) with { OtherNames = ["DISPLAY3"] },
+            Monitor("DISPLAY2", 2, primary: false, attached: true) with { MonitorId = Id("BBB0002", 2) });
+
+        var result = MonitorSetupApplier.Apply(displays, Setup(
+            new MonitorSetupEntry("DISPLAY3", false),
+            new MonitorSetupEntry("DISPLAY9", false, Id("BBB0002", 2))));
+
+        Assert.False(result.Success);
+        Assert.Contains("only attached", Message(result));
+        Assert.Single(displays.ListMonitors(), m => m.IsAttached);
+    }
+
+    private static string Id(string model, int output) => $@"\\?\DISPLAY#{model}#0&test&0&UID{output}#{{class}}";
+
+    private static MonitorSetup Setup(params MonitorSetupEntry[] entries) =>
+        new("layout-1", "Test layout", DateTimeOffset.UtcNow, entries);
+
     private static string Message(ActionResult result) => result.Message ?? string.Empty;
 
     private static MonitorInfo Monitor(string deviceName, int index, bool primary, bool attached) =>
         new(deviceName, $"Monitor {index}", attached, primary, 1920, 1080, index, "HDMI");
 
     private static MonitorSetup Setup(params (string Device, bool Enabled)[] entries) =>
-        new("layout-1", "Test layout", DateTimeOffset.UtcNow,
-            entries.Select(entry => new MonitorSetupEntry(entry.Device, entry.Enabled)).ToArray());
+        Setup(entries.Select(entry => new MonitorSetupEntry(entry.Device, entry.Enabled)).ToArray());
 }

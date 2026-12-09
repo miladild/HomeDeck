@@ -13,4 +13,16 @@ public sealed record MonitorInfo(
     int Width,
     int Height,
     int WindowsIndex,
-    string? ConnectorKind);
+    string? ConnectorKind)
+{
+    /// <summary>
+    /// Identifies the monitor on its output, whatever source name it has and across restarts. Null when
+    /// Windows reports none.
+    /// </summary>
+    public string? MonitorId { get; init; }
+
+    /// <summary>
+    /// Source names that also stand for this monitor and are not listed. Saved setups and aliases may use them.
+    /// </summary>
+    public IReadOnlyList<string> OtherNames { get; init; } = [];
+}

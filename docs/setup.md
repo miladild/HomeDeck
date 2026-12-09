@@ -75,14 +75,23 @@ To remove a phone, click **Pair phone** and choose **Remove** next to its name. 
 
 ## 6. Try the example deck (optional)
 
-[`examples/pages.json`](examples/pages.json) adds media keys, app launchers and a monitor setups tile. Close the PC app first, back up your own deck if you have one, then copy the file:
+A new install starts with a smaller default deck: a Home page with Pages, Settings, Monitor setups, Lock PC and Show desktop tiles. The screenshots in these docs show the example deck instead.
+
+[`examples/pages.json`](examples/pages.json) adds media keys, app launchers and a monitor setups tile. Close the PC app first, then run the commands below from the repository root. If you already have a deck, it is copied to `pages.backup.json`; if that backup already exists, it is copied to `pages.backup-1.json`, then `pages.backup-2.json`, and so on. No backup is ever overwritten.
 
 ```powershell
 $data = "$env:LOCALAPPDATA\HomeDeck"
 New-Item -ItemType Directory -Force $data | Out-Null
-if (Test-Path "$data\pages.json") { Copy-Item "$data\pages.json" "$data\pages.backup.json" }
-Copy-Item docs\examples\pages.json "$data\pages.json"
+if (Test-Path "$data\pages.json") {
+    $backup = "$data\pages.backup.json"
+    $n = 1
+    while (Test-Path $backup) { $backup = "$data\pages.backup-$n.json"; $n++ }
+    Copy-Item "$data\pages.json" $backup
+}
+Copy-Item docs\examples\pages.json "$data\pages.json" -Force
 ```
+
+To go back to your own deck, close the PC app and copy the backup you want over `pages.json`.
 
 ## Where your data is stored
 

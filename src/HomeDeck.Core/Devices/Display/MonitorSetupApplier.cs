@@ -6,7 +6,8 @@ namespace HomeDeck.Core.Devices.Display;
 /// Applies a saved monitor layout through <see cref="IDisplayController"/>, which still enforces its own
 /// safety rules (never the primary monitor, never the last attached one). Monitors that should come on
 /// are turned on first, so turning one off never starts from a state where it is the last attached
-/// display. A refused monitor is recorded and the rest of the layout still applies.
+/// display. A refused monitor is recorded and the rest of the layout still applies. Monitors that are
+/// not present are skipped.
 /// </summary>
 public static class MonitorSetupApplier
 {
@@ -16,22 +17,21 @@ public static class MonitorSetupApplier
         ArgumentNullException.ThrowIfNull(setup);
 
         var refusals = new List<string>();
+        var wanted = MonitorMatching.Resolve(displays.ListMonitors(), setup.Entries);
 
-        var attached = AttachedState(displays);
-        foreach (var entry in setup.Entries.Where(e => e.IsEnabled))
+        foreach (var (monitor, _) in wanted.Where(w => w.IsEnabled))
         {
-            if (attached.TryGetValue(entry.DeviceName, out var isOn) && !isOn)
+            if (Current(displays, monitor) is { IsAttached: false } off)
             {
-                TryRun(() => displays.EnableMonitor(entry.DeviceName), entry.DeviceName, "turned on", refusals);
+                TryRun(() => displays.EnableMonitor(off.DeviceName), off.DeviceName, "turned on", refusals);
             }
         }
 
-        attached = AttachedState(displays);
-        foreach (var entry in setup.Entries.Where(e => !e.IsEnabled))
+        foreach (var (monitor, _) in wanted.Where(w => !w.IsEnabled))
         {
-            if (attached.TryGetValue(entry.DeviceName, out var isOn) && isOn)
+            if (Current(displays, monitor) is { IsAttached: true } on)
             {
-                TryRun(() => displays.DisableMonitor(entry.DeviceName), entry.DeviceName, "turned off", refusals);
+                TryRun(() => displays.DisableMonitor(on.DeviceName), on.DeviceName, "turned off", refusals);
             }
         }
 
@@ -41,17 +41,12 @@ public static class MonitorSetupApplier
                 $"Applied setup '{setup.Name}', but some monitors were refused: {string.Join("; ", refusals)}");
     }
 
-    /// <summary>Monitors that are present, keyed by device name. Monitors missing from the list are skipped, as before.</summary>
-    private static Dictionary<string, bool> AttachedState(IDisplayController displays)
-    {
-        var state = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
-        foreach (var monitor in displays.ListMonitors())
-        {
-            state[monitor.DeviceName] = monitor.IsAttached;
-        }
-
-        return state;
-    }
+    /// <summary>
+    /// The monitor as it is listed now. Each change can move a monitor that is off to another source name,
+    /// so the list is read again before the next one.
+    /// </summary>
+    private static MonitorInfo? Current(IDisplayController displays, MonitorInfo monitor) =>
+        MonitorMatching.Find(displays.ListMonitors(), monitor.DeviceName, monitor.MonitorId);
 
     private static void TryRun(Action change, string deviceName, string outcome, List<string> refusals)
     {

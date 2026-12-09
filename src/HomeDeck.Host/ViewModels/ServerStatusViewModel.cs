@@ -27,11 +27,12 @@ public sealed class ServerStatusViewModel : INotifyPropertyChanged
     private readonly IDisplayController _displays;
     private readonly IMonitorSetupStore _setups;
     private readonly IPageRepository _pages;
+    private readonly FilePageRepository _pageFile;
     private readonly IDeckService _deck;
     private readonly PairingService _pairing;
     private readonly SemaphoreSlim _editLock = new(1, 1);
     private int _refreshVersion;
-    private string? _startupError;
+    private string? _serverFailure;
     private string? _message;
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -45,6 +46,7 @@ public sealed class ServerStatusViewModel : INotifyPropertyChanged
         IDisplayController displays,
         IMonitorSetupStore setups,
         IPageRepository pages,
+        FilePageRepository pageFile,
         IDeckService deck,
         PairingService pairing)
     {
@@ -53,11 +55,12 @@ public sealed class ServerStatusViewModel : INotifyPropertyChanged
         _displays = displays;
         _setups = setups;
         _pages = pages;
+        _pageFile = pageFile;
         _deck = deck;
         _pairing = pairing;
         LocalAddresses = ReadLocalAddresses();
         _connections.ConnectionsChanged += OnConnectionsChanged;
-        _pairing.Changed += (_, _) => MainThread.BeginInvokeOnMainThread(() => Raise(nameof(StatusMessage)));
+        _pairing.Changed += (_, _) => MainThread.BeginInvokeOnMainThread(RaiseStatus);
         _deck.Changed += (_, _) => MainThread.BeginInvokeOnMainThread(() =>
         {
             _ = RefreshAsync();
@@ -72,11 +75,45 @@ public sealed class ServerStatusViewModel : INotifyPropertyChanged
     public string PrimaryHostAddress => LocalAddresses.Count > 0 ? LocalAddresses[0] : $"ws://127.0.0.1:{Port}/";
     public int ConnectedClients => _connections.Count;
 
-    public bool ServerFailed => _startupError is not null;
-    public bool ServerOk => _startupError is null;
-    /// <summary>Real errors win. When there are none and no phone is paired yet, the line says how to pair one.</summary>
-    public string StatusMessage => _startupError ?? _message
-        ?? (_pairing.Devices.Count == 0 ? "No phone paired yet. Click Pair phone to connect one." : string.Empty);
+    /// <summary>Why the server is not listening, or null when it is.</summary>
+    public string? ServerFailure => _serverFailure;
+    public bool ServerFailed => _serverFailure is not null;
+    public bool ServerOk => _serverFailure is null;
+    public string ListeningLabel => ServerFailed ? "Not listening" : PrimaryHostAddress;
+    public string ConnectedClientsLabel => ConnectedClients == 1 ? "1 client" : $"{ConnectedClients} clients";
+
+    /// <summary>The refusal or failure of the last thing the user did, or null.</summary>
+    public string? ActionMessage => _message;
+
+    /// <summary>
+    /// Real errors win, and a rejected pages file stays on the line until the host restarts. When there is
+    /// neither and no phone is paired yet, the line says how to pair one.
+    /// </summary>
+    public string StatusMessage
+    {
+        get
+        {
+            var error = _serverFailure is { } failure ? $"Server not running: {failure}" : _message;
+            var line = string.Join("  ·  ", new[] { error, PageLoadWarning() }.Where(part => !string.IsNullOrEmpty(part)));
+            if (line.Length > 0) return line;
+            return _pairing.Devices.Count == 0 ? "No phone paired yet. Click Pair phone to connect one." : string.Empty;
+        }
+    }
+
+    public string? StatusToolTip => StatusMessage is { Length: > 0 } message ? message : null;
+
+    private string? PageLoadWarning()
+    {
+        try
+        {
+            return _pageFile.LoadWarning;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // Reading it loads the file. RefreshAsync already reports a file that cannot be read.
+            return null;
+        }
+    }
 
     public PairingService Pairing => _pairing;
 
@@ -98,6 +135,10 @@ public sealed class ServerStatusViewModel : INotifyPropertyChanged
     }
 
     public bool CanEditTiles => _activePage?.Id != MonitorSetupsPageFactory.PageId;
+    public string PageEyebrow => CanEditTiles ? "PAGE" : "LIVE VIEW";
+    public string DensityLabel => _activePage is not { } page
+        ? string.Empty
+        : $"{page.Columns}×{page.Rows} · {page.Buttons.Count} {(page.Buttons.Count == 1 ? "tile" : "tiles")}";
     public Profile ActiveProfile { get; } = new Profile("default", "Default Profile");
     public IReadOnlyList<Profile> Profiles { get; } = new[] { new Profile("default", "Default Profile") };
 
@@ -128,18 +169,33 @@ public sealed class ServerStatusViewModel : INotifyPropertyChanged
             s.CreatedAtUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm")))
         .ToArray();
 
-    public void ReportStartupFailure(string message)
+    public void ReportStartupFailure(Exception exception)
     {
-        _startupError = $"Server did not start on port {Port}: {message}";
-        Raise(nameof(StatusMessage));
+        _serverFailure = exception is SocketException socket
+            ? socket.SocketErrorCode switch
+            {
+                SocketError.AddressAlreadyInUse => $"port {Port} is already in use by another program",
+                SocketError.AccessDenied => $"Windows does not allow listening on port {Port}",
+                _ => $"could not listen on port {Port}: {socket.Message}",
+            }
+            : exception.Message;
+        Raise(nameof(ServerFailure));
         Raise(nameof(ServerFailed));
         Raise(nameof(ServerOk));
+        Raise(nameof(ListeningLabel));
+        RaiseStatus();
     }
 
     private void Report(string? message)
     {
         _message = message;
+        RaiseStatus();
+    }
+
+    private void RaiseStatus()
+    {
         Raise(nameof(StatusMessage));
+        Raise(nameof(StatusToolTip));
     }
 
     public Task RefreshAsync() => GuardAsync(async () =>
@@ -160,6 +216,10 @@ public sealed class ServerStatusViewModel : INotifyPropertyChanged
         Raise(nameof(ActivePage));
         Raise(nameof(Columns));
         Raise(nameof(CanEditTiles));
+        Raise(nameof(PageEyebrow));
+        Raise(nameof(DensityLabel));
+        // The first read of the pages file is what sets its load warning.
+        RaiseStatus();
         DeckButtonSync.Apply(Buttons, page.Buttons.OrderBy(b => b.Row).ThenBy(b => b.Column).ToArray());
         SelectedButton = selectedId is null ? null : Buttons.FirstOrDefault(b => b.Id == selectedId);
     });
@@ -357,7 +417,11 @@ public sealed class ServerStatusViewModel : INotifyPropertyChanged
     }
 
     private void OnConnectionsChanged(object? sender, EventArgs e)
-        => MainThread.BeginInvokeOnMainThread(() => Raise(nameof(ConnectedClients)));
+        => MainThread.BeginInvokeOnMainThread(() =>
+        {
+            Raise(nameof(ConnectedClients));
+            Raise(nameof(ConnectedClientsLabel));
+        });
 
     private void OnNetworkAddressChanged(object? sender, EventArgs e)
     {
@@ -370,6 +434,7 @@ public sealed class ServerStatusViewModel : INotifyPropertyChanged
                 LocalAddresses = addresses;
                 Raise(nameof(LocalAddresses));
                 Raise(nameof(PrimaryHostAddress));
+                Raise(nameof(ListeningLabel));
             });
         }
         catch (Exception ex)

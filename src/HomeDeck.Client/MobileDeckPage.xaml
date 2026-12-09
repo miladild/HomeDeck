@@ -3,11 +3,16 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:HomeDeck.Client.ViewModels"
              xmlns:models="clr-namespace:HomeDeck.Shared.Models;assembly=HomeDeck.Shared"
+             xmlns:local="clr-namespace:HomeDeck.Client"
              x:DataType="vm:DeckViewModel"
              x:Name="PageRoot"
              x:Class="HomeDeck.Client.MobileDeckPage"
              BackgroundColor="#0C0C0E"
              Title="HomeDeck Deck">
+
+    <ContentPage.Resources>
+        <local:TileTextColorConverter x:Key="TileTextColor" />
+    </ContentPage.Resources>
 
     <Grid RowDefinitions="Auto,*,Auto" Padding="14" RowSpacing="12">
 
@@ -21,19 +26,21 @@
                 </HorizontalStackLayout>
                 <Label Text="{Binding ServerUrl}" FontSize="9" TextColor="#5E5E66" />
             </VerticalStackLayout>
-            <Button Grid.Column="1" Text="Disconnect" FontSize="11" HeightRequest="30" Padding="10,0" Clicked="OnDisconnectClicked" BackgroundColor="#141417" BorderColor="#2A2A30" BorderWidth="1" CornerRadius="6" TextColor="#ececef" />
+            <Button Grid.Column="1" Text="Disconnect" FontSize="11" HeightRequest="30" Padding="10,0" Clicked="OnDisconnectClicked" IsVisible="{Binding CanDisconnect}" BackgroundColor="#141417" BorderColor="#2A2A30" BorderWidth="1" CornerRadius="6" TextColor="#ececef" />
         </Grid>
 
         <!-- Deck buttons list -->
-        <CollectionView Grid.Row="1"
+        <CollectionView x:Name="DeckList"
+                        Grid.Row="1"
                         ItemsSource="{Binding Buttons}"
                         SelectionMode="None"
                         ItemSizingStrategy="MeasureFirstItem"
                         Opacity="{Binding DeckOpacity}">
             <CollectionView.ItemsLayout>
                 <!-- Spacing lives inside each item (see the wrapper below); the grid's own spacing decoration goes stale on Android. -->
-                <GridItemsLayout Orientation="Vertical"
-                                 Span="{Binding DisplayColumns}" />
+                <!-- Span is set in code. A binding would stay live after this page is gone, and the next column
+                     change would then reach a disposed Android list and crash the app. -->
+                <GridItemsLayout Orientation="Vertical" />
             </CollectionView.ItemsLayout>
             <CollectionView.ItemTemplate>
                 <DataTemplate x:DataType="models:DeckButton">
@@ -49,8 +56,8 @@
                             </Border.GestureRecognizers>
                             <Grid>
                                 <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="6" Padding="6">
-                                    <Label Text="{Binding Icon}" FontSize="20" HorizontalOptions="Center" TextColor="#ECECEF" />
-                                    <Label Text="{Binding Title}" FontSize="11" FontAttributes="Bold" HorizontalOptions="Center" HorizontalTextAlignment="Center" TextColor="#ECECEF" LineBreakMode="TailTruncation" MaxLines="3" />
+                                    <Label Text="{Binding Icon}" FontSize="20" HorizontalOptions="Center" TextColor="{Binding Color, Converter={StaticResource TileTextColor}}" />
+                                    <Label Text="{Binding Title}" FontSize="11" FontAttributes="Bold" HorizontalOptions="Center" HorizontalTextAlignment="Center" TextColor="{Binding Color, Converter={StaticResource TileTextColor}}" LineBreakMode="TailTruncation" MaxLines="3" />
                                 </VerticalStackLayout>
                             </Grid>
                         </Border>
@@ -58,6 +65,14 @@
                 </DataTemplate>
             </CollectionView.ItemTemplate>
         </CollectionView>
+
+        <!-- Shown instead of the tiles when there are none -->
+        <VerticalStackLayout Grid.Row="1" IsVisible="{Binding HasNoTiles}" VerticalOptions="Center" Spacing="10" Padding="24,0">
+            <Label Text="{Binding EmptyTitle}" FontSize="18" FontAttributes="Bold" TextColor="#ECECEF" HorizontalTextAlignment="Center" />
+            <Label Text="{Binding EmptyDetail}" FontSize="12" TextColor="#9A9AA3" HorizontalTextAlignment="Center" />
+            <Button Text="Connect" IsVisible="{Binding CanOpenConnect}" Clicked="OnOpenConnectClicked" HorizontalOptions="Center"
+                    BackgroundColor="#A07CFF" TextColor="White" CornerRadius="8" Padding="24,0" HeightRequest="44" />
+        </VerticalStackLayout>
 
         <!-- Self-dismissing message banner -->
         <Border x:Name="ErrorBanner" Grid.Row="1" IsVisible="False" Opacity="0" InputTransparent="True"

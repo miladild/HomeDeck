@@ -29,7 +29,7 @@ internal static class HostStartup
 
         var deck = services.GetRequiredService<IDeckService>();
         var connections = services.GetRequiredService<ConnectionManager>();
-        deck.Changed += (_, e) => _ = connections.BroadcastAsync(new PageMessage(e.Page), CancellationToken.None);
+        deck.Changed += (_, e) => _ = connections.BroadcastAsync(new PageMessage(PhonePage.From(e.Page)), CancellationToken.None);
 
         var server = services.GetRequiredService<HomeDeckServer>();
         await server.StartAsync(cancellationToken);

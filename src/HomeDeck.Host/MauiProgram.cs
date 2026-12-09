@@ -57,7 +57,7 @@ public static class MauiProgram
         services.AddBuiltInActions();
 
         // Pages.
-        services.AddSingleton(_ => new FilePageRepository(dataDirectory));
+        services.AddSingleton(sp => new FilePageRepository(dataDirectory, sp.GetRequiredService<ILogger<FilePageRepository>>()));
         services.AddSingleton<IPageRepository>(sp => sp.GetRequiredService<FilePageRepository>());
         services.AddSingleton<IPageNavigationStack>(sp => sp.GetRequiredService<FilePageRepository>());
         services.AddSingleton<IButtonPressHandler, ButtonPressHandler>();

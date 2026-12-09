@@ -19,6 +19,9 @@ public sealed class FakeDisplayController : IDisplayController
     /// <summary>Enable and disable calls in the order they were made, for example "enable:DISPLAY2".</summary>
     public List<string> Calls { get; } = [];
 
+    /// <summary>Lets a test change the list after a monitor is turned on, as Windows may when sources move.</summary>
+    public Action<List<MonitorInfo>>? AfterEnable { get; set; }
+
     public IReadOnlyList<MonitorInfo> ListMonitors() => _monitors.ToArray();
 
     public void EnableMonitor(string deviceName)
@@ -26,6 +29,7 @@ public sealed class FakeDisplayController : IDisplayController
         Calls.Add($"enable:{deviceName}");
         var index = IndexOf(deviceName);
         _monitors[index] = _monitors[index] with { IsAttached = true };
+        AfterEnable?.Invoke(_monitors);
     }
 
     public void DisableMonitor(string deviceName)

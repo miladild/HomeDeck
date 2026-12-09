@@ -1,6 +1,8 @@
-using System.Globalization;
+﻿using System.Globalization;
 using HomeDeck.Core.Persistence;
 using HomeDeck.Shared.Models;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace HomeDeck.Core.Pages;
 
@@ -8,10 +10,13 @@ namespace HomeDeck.Core.Pages;
 /// Deck pages stored as <c>pages.json</c> in one directory. Reads never write. A schema 1 file gets the
 /// monitor setups tile added in memory; the first change then copies the original to
 /// <c>pages.v1.bak.json</c> and saves the migrated file, so a tile the user removes never returns.
+/// A file with missing values or unrecognised properties is likewise copied, to <c>pages.original.bak.json</c>,
+/// before it is first saved over, because saving does not keep what was not read.
 /// </summary>
 public sealed class FilePageRepository : IPageRepository, IPageNavigationStack
 {
     private const int CurrentSchemaVersion = 2;
+    private const string LegacyBackupName = "pages.v1.bak";
     private const string HomePageId = "home";
     private const string MonitorSetupsAction = "homedeck.view.open.monitorSetups";
     private const string MonitorSetupsTileId = "view-monitor-setups";
@@ -20,16 +25,36 @@ public sealed class FilePageRepository : IPageRepository, IPageNavigationStack
 
     private readonly string _directory;
     private readonly string _path;
+    private readonly ILogger<FilePageRepository> _logger;
     private readonly object _gate = new();
     private readonly Stack<string> _backStack = new();
     private PersistedDeck? _deck;
-    private bool _legacyOriginalOnDisk;
+    private string? _backupBeforeSave;
+    private string? _loadWarning;
 
-    public FilePageRepository(string directory)
+    public FilePageRepository(string directory, ILogger<FilePageRepository>? logger = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(directory);
         _directory = directory;
         _path = Path.Combine(directory, "pages.json");
+        _logger = logger ?? NullLogger<FilePageRepository>.Instance;
+    }
+
+    /// <summary>
+    /// Null when <c>pages.json</c> was used in full (or does not exist yet). When the file could not be used,
+    /// a short sentence naming the kept copy, and the default deck is in use. When the file was used but has
+    /// properties that were ignored, a short sentence naming them.
+    /// </summary>
+    public string? LoadWarning
+    {
+        get
+        {
+            lock (_gate)
+            {
+                LoadedDeck();
+                return _loadWarning;
+            }
+        }
     }
 
     public Task<Page?> GetAsync(string pageId, CancellationToken cancellationToken)
@@ -174,13 +199,28 @@ public sealed class FilePageRepository : IPageRepository, IPageNavigationStack
             return _deck;
         }
 
-        var deck = JsonFile.Load<PersistedDeck>(_path, Seed, IsUsable);
+        var deck = JsonFile.Load<PersistedDeck>(_path, Seed, IsUsable, out var failure);
+        if (failure is not null)
+        {
+            var copyName = Path.GetFileName(failure.KeptCopyPath);
+            _loadWarning = $"Your pages.json could not be used, so the default deck was loaded. "
+                + $"The unreadable file was kept as {copyName}.";
+            _logger.LogWarning(
+                "pages.json could not be used ({Reason}). Defaults loaded; the file was kept as {CopyPath}.",
+                failure.Reason, failure.KeptCopyPath);
+        }
+        else if (File.Exists(_path))
+        {
+            CheckForLoss(deck);
+            NormalizeOptionalLists(deck);
+        }
+
         if (deck.SchemaVersion < CurrentSchemaVersion)
         {
             // Only a file on disk can be below the current version (the seed is always current).
             AddMonitorSetupsTile(deck);
             deck.SchemaVersion = CurrentSchemaVersion;
-            _legacyOriginalOnDisk = true;
+            _backupBeforeSave = LegacyBackupName;
         }
 
         if (!deck.Pages.Any(p => p.Id == deck.ActivePageId))
@@ -192,30 +232,62 @@ public sealed class FilePageRepository : IPageRepository, IPageNavigationStack
         return deck;
     }
 
+    /// <summary>Marks the file for copying when saving it again would not reproduce all of it.</summary>
+    private void CheckForLoss(PersistedDeck deck)
+    {
+        var ignored = UnknownJsonProperties.Find<PersistedDeck>(File.ReadAllText(_path));
+        var backup = deck.SchemaVersion < CurrentSchemaVersion ? LegacyBackupName : "pages.original.bak";
+        if (ignored.Count > 0)
+        {
+            var names = string.Join(", ", ignored);
+            _loadWarning = $"pages.json has properties HomeDeck does not recognise and ignores: {names}. "
+                + $"The file is copied to {backup}*.json before HomeDeck saves over it.";
+            _logger.LogWarning("pages.json has unrecognised properties that are ignored: {Properties}", names);
+        }
+
+        if (ignored.Count > 0 || HasMissingValues(deck))
+        {
+            _backupBeforeSave = backup;
+        }
+    }
+
     /// <summary>Saves <paramref name="next"/> and only then makes it the current state.</summary>
     private void Commit(PersistedDeck next)
     {
-        if (_legacyOriginalOnDisk)
+        if (_backupBeforeSave is not null)
         {
-            BackUpLegacyFile();
+            BackUpOriginal(_backupBeforeSave);
+            _backupBeforeSave = null;
         }
 
         JsonFile.Save(_path, next);
         _deck = next;
     }
 
-    private void BackUpLegacyFile()
+    private void BackUpOriginal(string name)
     {
-        var backup = Path.Combine(_directory, "pages.v1.bak.json");
+        if (!File.Exists(_path))
+        {
+            return;
+        }
+
+        // The same content is kept only once, even if that file is put back before every start.
+        var original = File.ReadAllBytes(_path);
+        if (Directory.EnumerateFiles(_directory, $"{name}*.json")
+            .Any(kept => File.ReadAllBytes(kept).AsSpan().SequenceEqual(original)))
+        {
+            return;
+        }
+
+        var backup = Path.Combine(_directory, $"{name}.json");
         if (File.Exists(backup))
         {
-            // An earlier migration already left a backup; keep both rather than overwrite it.
+            // An earlier backup holds something else; keep both rather than overwrite it.
             var stamp = DateTime.Now.ToString("yyyyMMddHHmmssfff", CultureInfo.InvariantCulture);
-            backup = Path.Combine(_directory, $"pages.v1.bak-{stamp}.json");
+            backup = Path.Combine(_directory, $"{name}-{stamp}.json");
         }
 
         File.Copy(_path, backup);
-        _legacyOriginalOnDisk = false;
     }
 
     private static PersistedDeck ActivateInCopy(PersistedDeck current, string pageId)
@@ -356,8 +428,9 @@ public sealed class FilePageRepository : IPageRepository, IPageNavigationStack
     }
 
     /// <summary>
-    /// A file is usable only if the deck can be drawn and pressed without null checks failing later.
-    /// Anything else is the wrong shape and is kept as a corrupt copy before the seed is used.
+    /// A file is usable when every required value is present: pages with ids and a grid, and buttons with ids
+    /// and well-formed actions. Optional lists (States, OnPress, Children, Buttons, Parameters) may be missing,
+    /// and are then read as empty. Anything else is the wrong shape and is kept as a corrupt copy before the seed is used.
     /// </summary>
     private static bool IsUsable(PersistedDeck deck) =>
         deck.Pages is { Count: > 0 } pages && pages.All(IsUsablePage);
@@ -367,18 +440,65 @@ public sealed class FilePageRepository : IPageRepository, IPageNavigationStack
         && !string.IsNullOrEmpty(page.Id)
         && page.Columns > 0
         && page.Rows > 0
-        && page.Buttons is not null
-        && page.Buttons.All(IsUsableButton);
+        && (page.Buttons?.All(IsUsableButton) ?? true);
 
     private static bool IsUsableButton(DeckButton? button) =>
         button is not null
         && !string.IsNullOrEmpty(button.Id)
-        && button.States is not null
-        && button.States.All(state => state is not null)
-        && button.OnPress is not null
-        && button.OnPress.All(invocation =>
-            invocation is not null && !string.IsNullOrEmpty(invocation.ActionId) && invocation.Parameters is not null)
-        && (button.Children?.All(IsUsableButton) ?? true);
+        && (button.States?.All(state => state is not null) ?? true)
+        && (button.OnPress?.All(invocation =>
+            invocation is not null && !string.IsNullOrEmpty(invocation.ActionId)) ?? true)
+        && (button.Children?.All(child => IsUsableButton(child)) ?? true);
+
+    /// <summary>True when <see cref="NormalizeOptionalLists"/> has something to fill in.</summary>
+    private static bool HasMissingValues(PersistedDeck deck) =>
+        deck.Pages.Any(page => page.Name is null
+            || page.IconGlyph is null
+            || page.Buttons is null
+            || page.Buttons.Any(HasMissingValues));
+
+    private static bool HasMissingValues(DeckButton button) =>
+        button.Title is null
+        || button.States is null
+        || button.OnPress is null
+        || button.OnPress.Any(invocation => invocation.Parameters is null)
+        || (button.Children?.Any(HasMissingValues) ?? false);
+
+    /// <summary>
+    /// Replaces missing optional lists and text with empty values, so the rest of the code never sees null.
+    /// Only called on a file that passed <see cref="IsUsable"/>.
+    /// </summary>
+    private static void NormalizeOptionalLists(PersistedDeck deck)
+    {
+        deck.Pages = deck.Pages.Select(NormalizePage).ToList();
+    }
+
+    private static Page NormalizePage(Page page)
+    {
+        return page with
+        {
+            Name = page.Name ?? page.Id,
+            IconGlyph = page.IconGlyph ?? "📄",
+            Buttons = (page.Buttons ?? []).Select(NormalizeButton).ToArray(),
+        };
+    }
+
+    private static DeckButton NormalizeButton(DeckButton button)
+    {
+        var normalized = button with
+        {
+            Title = button.Title ?? string.Empty,
+            States = button.States ?? [],
+            OnPress = (button.OnPress ?? []).Select(NormalizeInvocation).ToArray(),
+        };
+        normalized.Children = button.Children?.Select(NormalizeButton).ToList();
+        return normalized;
+    }
+
+    private static ActionInvocation NormalizeInvocation(ActionInvocation invocation) =>
+        invocation.Parameters is null
+            ? invocation with { Parameters = new Dictionary<string, string?>() }
+            : invocation;
 
     private sealed class PersistedDeck
     {

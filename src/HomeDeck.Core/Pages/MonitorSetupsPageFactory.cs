@@ -34,8 +34,7 @@ public static class MonitorSetupsPageFactory
 
         foreach (var monitor in monitors.OrderByDescending(m => m.IsAttached).ThenBy(m => m.WindowsIndex))
         {
-            var alias = aliases.TryGetValue(monitor.DeviceName, out var name) ? name : null;
-            tiles.Add(MonitorToggleTile(monitor, alias, tiles.Count));
+            tiles.Add(MonitorToggleTile(monitor, AliasFor(monitor, aliases), tiles.Count));
         }
 
         foreach (var setup in setups.OrderByDescending(s => s.CreatedAtUtc))
@@ -46,6 +45,13 @@ public static class MonitorSetupsPageFactory
         var rows = Math.Max(MinimumRows, (tiles.Count + Columns - 1) / Columns);
         return new Page(PageId, "Monitor Setups", Columns, rows, tiles);
     }
+
+    /// <summary>The alias under the listed name, otherwise one saved under another name of this monitor.</summary>
+    private static string? AliasFor(MonitorInfo monitor, IReadOnlyDictionary<string, string> aliases) =>
+        monitor.OtherNames
+            .Prepend(monitor.DeviceName)
+            .Select(name => aliases.GetValueOrDefault(name))
+            .FirstOrDefault(alias => !string.IsNullOrWhiteSpace(alias));
 
     private static DeckButton MonitorToggleTile(MonitorInfo monitor, string? alias, int slot)
     {

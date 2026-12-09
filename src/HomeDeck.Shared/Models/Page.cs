@@ -1,4 +1,4 @@
-namespace HomeDeck.Shared.Models;
+﻿namespace HomeDeck.Shared.Models;
 
 /// <summary>
 /// A grid of buttons. Pages are the unit the client renders and the host stores.
@@ -12,5 +12,5 @@ public sealed record Page(
 {
     public string IconGlyph { get; init; } = "📄";
     public int TileCount => Buttons.Count;
-    public string DensityLabel => $"{Columns}×{Rows} · {Buttons.Count} tiles";
+    public string DensityLabel => $"{Columns}×{Rows} · {Buttons.Count} {(Buttons.Count == 1 ? "tile" : "tiles")}";
 }

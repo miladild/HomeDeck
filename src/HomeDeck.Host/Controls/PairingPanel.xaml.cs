@@ -19,6 +19,8 @@ public partial class PairingPanel : ContentView
     // Keyed by pairing, not by phone: re-pairing a listed phone gives it a new PairedAtUtc, which counts as a new pairing.
     private HashSet<(string ClientId, DateTimeOffset PairedAtUtc)> _knownDevices = [];
     private string _status = string.Empty;
+    // The pairing that the "Paired: name" status is about, so the status goes when that phone is removed.
+    private (string ClientId, DateTimeOffset PairedAtUtc)? _announced;
     // Bumped whenever a code is shown or the panel closes, so a queued expiry refresh for an older state does nothing.
     private int _generation;
 
@@ -27,15 +29,19 @@ public partial class PairingPanel : ContentView
         InitializeComponent();
     }
 
-    /// <summary>Opens a fresh pairing window and shows the panel.</summary>
+    /// <summary>
+    /// Shows the panel and opens a fresh pairing window. When the server is not running no window is
+    /// opened: the panel says why, and still lists the paired phones.
+    /// </summary>
     public void Show(ServerStatusViewModel vm)
     {
         _vm = vm;
         _pairing = vm.Pairing;
-        _code = _pairing.OpenPairing();
+        _code = vm.ServerFailed ? null : _pairing.OpenPairing();
         _expiresUtc = _pairing.PairingExpiresAtUtc;
         _knownDevices = _pairing.Devices.Select(PairingKey).ToHashSet();
         _status = string.Empty;
+        _announced = null;
         Subscribe();
         IsVisible = true;
         Reload();
@@ -103,6 +109,12 @@ public partial class PairingPanel : ContentView
         if (newlyPaired.Count > 0)
         {
             _status = $"Paired: {newlyPaired[^1].Name}";
+            _announced = PairingKey(newlyPaired[^1]);
+        }
+        else if (_announced is { } announced && !_knownDevices.Contains(announced))
+        {
+            _announced = null;
+            _status = open ? string.Empty : "Click New code to pair another phone.";
         }
         else if (!open && _code is not null && _status.Length == 0)
         {
@@ -110,6 +122,12 @@ public partial class PairingPanel : ContentView
             _status = DateTimeOffset.UtcNow >= _expiresUtc ? "Code expired" : "Code closed. Click New code for another.";
         }
 
+        var serverDown = _vm.ServerFailed;
+        ServerDownSection.IsVisible = serverDown;
+        ServerDownReason.Text = _vm.ServerFailure;
+        CodeSection.IsVisible = !serverDown;
+        AddressSection.IsVisible = !serverDown;
+        NewCodeButton.IsEnabled = !serverDown;
         CodeLabel.Text = open && _code is not null ? _code : EmptyCode;
         StatusLabel.Text = _status;
         AddressesLabel.Text = _vm.LocalAddresses.Count > 0
@@ -135,6 +153,7 @@ public partial class PairingPanel : ContentView
         _code = _pairing.OpenPairing();
         _expiresUtc = _pairing.PairingExpiresAtUtc;
         _status = string.Empty;
+        _announced = null;
         Reload();
         ScheduleExpiryRefresh();
     }
@@ -154,6 +173,7 @@ public partial class PairingPanel : ContentView
         {
             // The device list is unchanged when the save fails, so the row stays and the reason is shown.
             _status = $"Could not remove the phone: {ex.Message}";
+            _announced = null;
         }
         Reload();
     }

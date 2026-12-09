@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace HomeDeck.Core.Devices.Display;
 
 public sealed record MonitorSetup(
@@ -6,7 +8,11 @@ public sealed record MonitorSetup(
     DateTimeOffset CreatedAtUtc,
     IReadOnlyList<MonitorSetupEntry> Entries);
 
+/// <param name="MonitorId">
+/// <see cref="MonitorInfo.MonitorId"/> at the time of saving. Setups saved by earlier versions have none.
+/// </param>
 public sealed record MonitorSetupEntry(
     string DeviceName,
-    bool IsEnabled);
+    bool IsEnabled,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? MonitorId = null);
 

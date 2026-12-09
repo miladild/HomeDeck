@@ -16,6 +16,16 @@ public partial class HostTopBar : ContentView
     public static readonly BindableProperty ClientsProperty =
         BindableProperty.Create(nameof(Clients), typeof(IList<ClientInfo>), typeof(HostTopBar), default(IList<ClientInfo>));
 
+    public static readonly BindableProperty ServerFailureProperty =
+        BindableProperty.Create(nameof(ServerFailure), typeof(string), typeof(HostTopBar), default(string), propertyChanged: OnServerFailureChanged);
+
+    /// <summary>Why the server is not listening, or null when it is.</summary>
+    public string? ServerFailure
+    {
+        get => (string?)GetValue(ServerFailureProperty);
+        set => SetValue(ServerFailureProperty, value);
+    }
+
     public bool Editing
     {
         get => (bool)GetValue(EditingProperty);
@@ -74,8 +84,29 @@ public partial class HostTopBar : ContentView
         }
     }
 
+    private static void OnServerFailureChanged(BindableObject bindable, object oldValue, object newValue)
+    {
+        if (bindable is not HostTopBar bar) return;
+        var failure = newValue as string;
+        var failed = failure is not null;
+        if (failed)
+            bar.ServerDot.Fill = new SolidColorBrush(Color.FromArgb("#E5484D"));
+        else if (Application.Current?.Resources.TryGetValue("Success", out var success) == true && success is Color color)
+            bar.ServerDot.Fill = new SolidColorBrush(color);
+        bar.CountLabel.IsVisible = !failed;
+        bar.ConnectedWord.IsVisible = !failed;
+        bar.ServerDownLabel.IsVisible = failed;
+        bar.ServerDownLabel.Text = failed ? $"Server not running: {failure}" : string.Empty;
+    }
+
     private async void OnConnectionPillTapped(object? sender, TappedEventArgs e)
     {
+        if (ServerFailure is { } failure)
+        {
+            await Shell.Current.DisplayAlertAsync("Server not running", $"{failure}\n\nPhones cannot connect.", "OK");
+            return;
+        }
+
         var addresses = HostAddresses is { Count: > 0 } ? string.Join("\n", HostAddresses) : "None";
         await Shell.Current.DisplayAlertAsync("LAN Endpoints", $"Addresses:\n{addresses}", "OK");
     }
