@@ -18,6 +18,12 @@ It runs over your home network. No account, no cloud.
 
 <img src="docs/images/demo.gif" alt="Animation of a phone being paired with the PC, then tapping through pages of buttons">
 
+<br>
+
+<a href="docs/media/demo.mp4"><img src="docs/media/demo-poster.png" width="640" alt="Play the 45-second demo video: pair a phone, open a page, add a button in the PC editor"></a>
+
+<sub>▶ The 45-second demo video (captions, no sound). Step-by-step recordings are in the <a href="docs/setup.md">setup guide</a>.</sub>
+
 </div>
 
 ## What you can do with it
