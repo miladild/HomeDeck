@@ -31,7 +31,7 @@ public static class DeckButtonSync
             && string.Equals(left.Color, right.Color, StringComparison.Ordinal)
             && string.Equals(left.CurrentStateId, right.CurrentStateId, StringComparison.Ordinal)
             && SameStates(left.States, right.States)
-            && SameInvocations(left.OnPress, right.OnPress)
+            && SameActions(left.OnPress, right.OnPress)
             && left.Kind == right.Kind
             && string.Equals(left.IconOff, right.IconOff, StringComparison.Ordinal)
             && left.State == right.State
@@ -75,7 +75,8 @@ public static class DeckButtonSync
     private static bool SameStates(IReadOnlyList<ButtonState> left, IReadOnlyList<ButtonState> right) =>
         left.Count == right.Count && left.SequenceEqual(right);
 
-    private static bool SameInvocations(IReadOnlyList<ActionInvocation> left, IReadOnlyList<ActionInvocation> right)
+    /// <summary>True when both lists run the same actions with the same settings, in the same order.</summary>
+    public static bool SameActions(IReadOnlyList<ActionInvocation> left, IReadOnlyList<ActionInvocation> right)
     {
         if (left.Count != right.Count)
         {

@@ -73,6 +73,21 @@ From then on the phone connects by itself when you open the app. If the PC app i
 
 To remove a phone, click **Pair phone** and choose **Remove** next to its name. It is disconnected immediately.
 
+### Use a Windows tablet instead of a phone
+
+A Surface or other Windows tablet can be the deck. Build it on your PC:
+
+```powershell
+./scripts/publish-tablet.ps1 -Architecture x64     # Intel or AMD processor
+./scripts/publish-tablet.ps1 -Architecture arm64   # Snapdragon (ARM) processor
+```
+
+On the tablet, **Settings > System > About > System type** says which processor it has.
+
+Copy the zip from the `artifacts` folder to the tablet, unzip it and run `HomeDeck.Client.exe`. Nothing else needs installing. Windows may warn that the publisher is unknown, because the app is not signed: choose **More info**, then **Run anyway**.
+
+Pair it the same way as a phone, with **Pair phone** on the PC.
+
 ## 6. Try the example deck (optional)
 
 A new install starts with a smaller default deck: a Home page with Pages, Settings, Monitor setups, Lock PC and Show desktop tiles. The screenshots in these docs show the example deck instead.

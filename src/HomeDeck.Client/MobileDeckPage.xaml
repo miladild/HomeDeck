@@ -49,15 +49,16 @@
                         <Border Stroke="#1A1A1F"
                                 StrokeThickness="1"
                                 BackgroundColor="{Binding Color, FallbackValue='#141417', TargetNullValue='#141417'}"
-                                HeightRequest="100" WidthRequest="100">
+                                HeightRequest="{OnIdiom 100, Tablet=140, Desktop=140}"
+                                WidthRequest="{OnIdiom 100, Tablet=140, Desktop=140}">
                             <Border.StrokeShape><RoundRectangle CornerRadius="12" /></Border.StrokeShape>
                             <Border.GestureRecognizers>
                                 <TapGestureRecognizer Tapped="OnButtonTapped" />
                             </Border.GestureRecognizers>
                             <Grid>
                                 <VerticalStackLayout VerticalOptions="Center" HorizontalOptions="Center" Spacing="6" Padding="6">
-                                    <Label Text="{Binding Icon}" FontSize="20" HorizontalOptions="Center" TextColor="{Binding Color, Converter={StaticResource TileTextColor}}" />
-                                    <Label Text="{Binding Title}" FontSize="11" FontAttributes="Bold" HorizontalOptions="Center" HorizontalTextAlignment="Center" TextColor="{Binding Color, Converter={StaticResource TileTextColor}}" LineBreakMode="TailTruncation" MaxLines="3" />
+                                    <Label Text="{Binding Icon}" FontSize="{OnIdiom 20, Tablet=30, Desktop=30}" HorizontalOptions="Center" TextColor="{Binding Color, Converter={StaticResource TileTextColor}}" />
+                                    <Label Text="{Binding Title}" FontSize="{OnIdiom 11, Tablet=14, Desktop=14}" FontAttributes="Bold" HorizontalOptions="Center" HorizontalTextAlignment="Center" TextColor="{Binding Color, Converter={StaticResource TileTextColor}}" LineBreakMode="TailTruncation" MaxLines="3" />
                                 </VerticalStackLayout>
                             </Grid>
                         </Border>

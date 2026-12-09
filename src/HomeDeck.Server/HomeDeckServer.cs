@@ -302,7 +302,7 @@ public sealed class HomeDeckServer : IHostedService, IAsyncDisposable
     private static string RejectionText(string code) => code switch
     {
         ErrorCodes.PairingFailed => "That pairing code is wrong or has expired. Click Pair phone on the PC for a new code.",
-        _ => "This phone is not paired. Click Pair phone on the PC and enter the code shown.",
+        _ => "This device is not paired. Click Pair phone on the PC and enter the code shown.",
     };
 
     public async ValueTask DisposeAsync()

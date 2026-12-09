@@ -22,6 +22,11 @@ public partial class DesktopMainPage : ContentPage
         LeftRail.AddPageRequested += OnAddPageRequested;
         LeftRail.SetupsRequested += OnSetupsRequested;
         TileInspectorPane.Edited += (_, edit) => _ = _viewModel.SaveTileAsync(edit.Original, edit.Updated);
+        TileInspectorPane.MoveRequested += (_, move) => _ = _viewModel.MoveTileAsync(move.Button, move.Offset);
+        TileInspectorPane.DeleteRequested += OnDeleteTileRequested;
+        TileInspectorPane.Options = kind => _viewModel.Choices(kind)
+            .Select(choice => new Controls.FieldOption(choice.Value, choice.Label))
+            .ToArray();
     }
 
     /// <summary>
@@ -87,18 +92,37 @@ public partial class DesktopMainPage : ContentPage
         }
     }
 
-    private void OnConfigureActionRequested(object? sender, EventArgs e)
-    {
-        ActionPicker.IsVisible = true;
-    }
-
     private void OnPairPhoneRequested(object? sender, EventArgs e)
     {
         PairingOverlay.Show(_viewModel);
     }
 
-    private void OnActionPicked(object? sender, HomeDeck.Core.Actions.IAction action)
-        => _ = _viewModel.AssignActionAsync(action);
+    private async void OnDeleteTileRequested(object? sender, DeckButton button)
+    {
+        var name = string.IsNullOrWhiteSpace(button.Title) ? "this button" : $"\"{button.Title}\"";
+        if (await DisplayAlertAsync("Delete button", $"Delete {name}?", "Delete", "Cancel"))
+            await _viewModel.DeleteTileAsync(button);
+    }
+
+    private void OnAddTileClicked(object? sender, EventArgs e) => _ = _viewModel.AddTileAsync();
+
+    private async void OnRenamePageClicked(object? sender, EventArgs e)
+    {
+        if (_viewModel.ActivePage is not { } page) return;
+        var name = await DisplayPromptAsync("Rename page", "New name:", "Rename", "Cancel", initialValue: page.Name);
+        // The page can change while the box is open, for example from a phone.
+        if (!string.IsNullOrWhiteSpace(name) && _viewModel.ActivePage?.Id == page.Id)
+            await _viewModel.RenamePageAsync(name);
+    }
+
+    private async void OnDeletePageClicked(object? sender, EventArgs e)
+    {
+        if (_viewModel.ActivePage is not { } page) return;
+        if (await DisplayAlertAsync("Delete page",
+                $"Delete the page \"{page.Name}\" with its buttons? Buttons that open it are removed too.",
+                "Delete", "Cancel"))
+            await _viewModel.DeletePageAsync(page.Id);
+    }
 
     private static async Task AnimatePressAsync(VisualElement tile)
     {

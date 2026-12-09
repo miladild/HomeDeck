@@ -12,19 +12,46 @@ The screenshots show the example deck from [`examples/pages.json`](examples/page
 
 ## Editing in the PC app
 
-Click **Edit**, then:
+Click **Edit**. Changes are saved at once and sent to connected phones.
 
-- click a tile to change its title, color (hex, such as `#0078D4`) or kind;
-- choose **Configure Action...** to assign an action that takes no parameters: back, save monitor setup, open home, or open monitor setups;
-- use **+** above the page list to add a page. A tile that opens it is added to the current page.
+**Buttons**
 
-Changes are saved at once and sent to connected phones.
+- **+ Add button** adds one at the end of the page and opens it for editing.
+- Click a button to change its title, icon (an emoji; `Win` + `.` opens the Windows emoji picker), color (hex, such as `#0078D4`) or kind.
+- Under **When pressed**, choose what it does, fill in the settings and click **Save action**.
+- **Move earlier** and **Move later** change its place. **Delete button** removes it.
 
-The PC editor cannot add or delete individual tiles, cannot delete pages, and cannot move tiles to another position. To do any of those, or to give a tile parameters, edit `pages.json` as described below. Generated pages, such as Monitor setups, cannot be edited at all.
+**Pages**
 
-## Hotkey and launch tiles
+- **+** above the page list adds a page. A button that opens it is added to the current page.
+- **Rename page** renames the page on screen.
+- **Delete page** removes it, along with the buttons that opened it. The home page cannot be deleted.
 
-Actions that need parameters are edited in `%LOCALAPPDATA%\HomeDeck\pages.json`. **Close the PC app before editing**, or it will overwrite your changes. [`examples/pages.json`](examples/pages.json) is a working file to copy from.
+Generated pages, such as Monitor setups, cannot be edited.
+
+### What a button can do
+
+| Choice | Settings |
+|---|---|
+| Press keys | Keys such as `Ctrl+Shift+M`, or a media key (listed below) |
+| Open a program, file or website | A program, file path or web address, and optional arguments |
+| Open a page | One of your pages |
+| Go back, Go to the home page, Show monitor setups | None |
+| Turn a monitor on or off | One of your monitors |
+| Apply a monitor setup | One of your saved setups |
+| Save the current monitor setup | None |
+
+Keys are zero or more modifiers and one key, joined by `+`, such as `Ctrl+Shift+Esc`.
+
+- Modifiers: `Ctrl`, `Shift`, `Alt`, `Win`
+- Keys: `A` to `Z`, `0` to `9`, `F1` to `F12`, `Esc`, `Enter`, `Tab`, `Space`, `Backspace`, `Delete`, `Insert`, `Home`, `End`, `PageUp`, `PageDown`, `Left`, `Right`, `Up`, `Down`
+- Media keys: `VolumeUp`, `VolumeDown`, `VolumeMute`, `MediaPlayPause`, `MediaNext`, `MediaPrev`, `MediaStop`
+
+A launch button runs whatever you put in it with your own user rights, from any paired phone or tablet. Only add commands you are happy to run that way.
+
+## Editing pages.json by hand
+
+The editor covers everyday changes. For anything else, such as a button that runs several actions in order, edit `%LOCALAPPDATA%\HomeDeck\pages.json`. **Close the PC app before editing**, or it will overwrite your changes. [`examples/pages.json`](examples/pages.json) is a working file to copy from.
 
 A tile looks like this:
 
@@ -57,14 +84,6 @@ A tile looks like this:
 | `homedeck.display.toggle` | `device` | Turns one monitor on or off, for example `\\.\DISPLAY2` (written `\\\\.\\DISPLAY2` in JSON) |
 | `homedeck.display.setup.save` | optional `name` | Saves which monitors are on or off as a new setup |
 | `homedeck.display.setup.apply` | `setupId` | Turns monitors on or off to match a saved setup |
-
-A hotkey is zero or more modifiers and one key, joined by `+`, such as `Ctrl+Shift+Esc`.
-
-- Modifiers: `Ctrl`, `Shift`, `Alt`, `Win`
-- Keys: `A` to `Z`, `0` to `9`, `F1` to `F12`, `Esc`, `Enter`, `Tab`, `Space`, `Backspace`, `Delete`, `Insert`, `Home`, `End`, `PageUp`, `PageDown`, `Left`, `Right`, `Up`, `Down`
-- Media keys: `VolumeUp`, `VolumeDown`, `VolumeMute`, `MediaPlayPause`, `MediaNext`, `MediaPrev`, `MediaStop`
-
-A launch tile runs whatever you put in `path` with your own user rights, from any paired phone. Only add commands you are happy to run that way.
 
 ## Monitor setups
 
