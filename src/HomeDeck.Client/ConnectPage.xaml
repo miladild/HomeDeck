@@ -20,7 +20,8 @@
         </VerticalStackLayout>
 
         <!-- Form Box -->
-        <VerticalStackLayout Grid.Row="1" Spacing="16" VerticalOptions="Center">
+        <!-- The width cap keeps the form compact on tablets; phones are narrower than it. -->
+        <VerticalStackLayout Grid.Row="1" Spacing="16" VerticalOptions="Center" MaximumWidthRequest="480">
             <Border BackgroundColor="#141417" Stroke="#1A1A1F" StrokeThickness="1" Padding="20">
                 <Border.StrokeShape><RoundRectangle CornerRadius="10" /></Border.StrokeShape>
                 <VerticalStackLayout Spacing="12">
@@ -70,7 +71,7 @@
         </VerticalStackLayout>
 
         <!-- Footer version badge -->
-        <Label Grid.Row="2" Text="HomeDeck Mobile" FontSize="10" TextColor="#5E5E66" HorizontalOptions="Center" Margin="0,0,0,10" />
+        <Label Grid.Row="2" Text="HomeDeck" FontSize="10" TextColor="#5E5E66" HorizontalOptions="Center" Margin="0,0,0,10" />
     </Grid>
     </ScrollView>
 

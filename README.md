@@ -4,7 +4,7 @@
 
 # HomeDeck
 
-**Turn your Android phone into a button deck for your Windows PC.**
+**Turn your Android phone or Windows tablet into a button deck for your PC.**
 
 Tap your phone to switch monitors, press hotkeys, control music or open apps.<br>
 It runs over your home network. No account, no cloud.
@@ -26,7 +26,7 @@ It runs over your home network. No account, no cloud.
 - **Press hotkeys.** Lock the PC, show the desktop, or send your own key combination.
 - **Control media.** Play, pause, skip, change the volume or mute.
 - **Open things.** Start a program, a file or a website.
-- **Make it yours.** Group buttons into pages and give them names and colors.
+- **Make it yours.** Add buttons and pages in the PC app, and give them names, icons and colors.
 - **Use either screen.** The PC window and your phone show the same page and stay in step.
 
 HomeDeck will not turn off your primary monitor, or the last one that is on.
@@ -53,12 +53,12 @@ Your deck is now on your phone. Tap a button and the PC does it.
 
 ## Know this first
 
-- You need a **Windows PC** and an **Android phone** on the **same network**.
+- You need a **Windows PC**, plus an **Android phone** or a **Windows tablet** on the **same network**.
 - **The connection is not encrypted**, and the phone cannot check that it is really talking to your PC. Use HomeDeck only on a network you trust, never on public Wi-Fi. Read [what is and is not protected](docs/security.md).
 - **There is no download yet.** No installer and no releases. You build it from source.
 - It is an early project (version 0.1.0). The phone app has been tested on an Android emulator.
 - The PC app must stay open while you use the phone.
-- Hotkey, media and launch buttons are [added by editing a JSON file](docs/usage.md#hotkey-and-launch-tiles). The built-in editor cannot set them up yet.
+- Using a Surface or another Windows tablet? [Build the tablet app](docs/setup.md#use-a-windows-tablet-instead-of-a-phone) with one command.
 
 ## Quick start
 

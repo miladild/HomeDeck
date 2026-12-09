@@ -71,9 +71,6 @@
 	</ItemGroup>
 
 	<ItemGroup>
-	  <MauiXaml Update="Controls\ActionPickerModal.xaml">
-	    <Generator>MSBuild:Compile</Generator>
-	  </MauiXaml>
 	  <MauiXaml Update="Controls\HostTopBar.xaml">
 	    <Generator>MSBuild:Compile</Generator>
 	  </MauiXaml>

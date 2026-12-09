@@ -21,7 +21,7 @@
                 </Grid>
 
                 <!-- Preview Area -->
-                <Border Grid.Row="1" BackgroundColor="{StaticResource Surface2}" HeightRequest="130" Padding="10" Style="{StaticResource Panel}">
+                <Border x:Name="Preview" Grid.Row="1" IsVisible="False" BackgroundColor="{StaticResource Surface2}" HeightRequest="130" Padding="10" Style="{StaticResource Panel}">
                     <Border.StrokeShape><RoundRectangle CornerRadius="8" /></Border.StrokeShape>
                     <controls:DeckTile BindingContext="{Binding SelectedButton, Source={x:Reference Root}}" HorizontalOptions="Center" VerticalOptions="Center" />
                 </Border>
@@ -29,9 +29,13 @@
                 <!-- Editor fields -->
                 <VerticalStackLayout Grid.Row="2" Spacing="14">
                     <Label x:Name="ReadOnlyNote" Text="This view is generated. Its tiles are not editable." Style="{StaticResource MonoLabel}" IsVisible="False" />
-                    <VerticalStackLayout x:Name="Editor" Spacing="14">
+                    <Label x:Name="EmptyNote" Text="Click a button to edit it, or use + Add button." Style="{StaticResource MonoLabel}" />
+                    <VerticalStackLayout x:Name="Editor" Spacing="14" IsVisible="False">
                     <Label Text="Title" Style="{StaticResource EyebrowLabel}" />
                     <Entry x:Name="TitleEntry" Style="{StaticResource HdEntry}" Completed="OnTextCommitted" Unfocused="OnTextCommitted" />
+
+                    <Label Text="Icon (an emoji; Win + . opens the picker)" Style="{StaticResource EyebrowLabel}" />
+                    <Entry x:Name="IconEntry" Style="{StaticResource HdEntry}" Placeholder="⭐" Completed="OnTextCommitted" Unfocused="OnTextCommitted" />
 
                     <Label Text="Kind" Style="{StaticResource EyebrowLabel}" />
                     <HorizontalStackLayout Spacing="8">
@@ -44,9 +48,21 @@
                     <Entry x:Name="ColorEntry" Style="{StaticResource HdEntry}" Placeholder="#A07CFF" Completed="OnTextCommitted" Unfocused="OnTextCommitted" />
                     <Label x:Name="ColorError" Style="{StaticResource MonoLabel}" TextColor="#E5484D" IsVisible="False" />
 
-                    <!-- Action Selector Field -->
-                    <Label Text="Action" Style="{StaticResource EyebrowLabel}" />
-                    <Button Style="{StaticResource SecondaryButton}" Text="Configure Action..." Clicked="OnConfigureActionClicked" />
+                    <!-- What a press does -->
+                    <Label Text="When pressed" Style="{StaticResource EyebrowLabel}" />
+                    <Picker x:Name="ActionType" FontSize="12" TextColor="{StaticResource TextPrimary}"
+                            BackgroundColor="{StaticResource Surface2}" SelectedIndexChanged="OnActionTypeChanged" />
+                    <VerticalStackLayout x:Name="ActionFields" Spacing="8" />
+                    <Label x:Name="ActionNote" Style="{StaticResource MonoLabel}" IsVisible="False" />
+                    <Label x:Name="ActionError" Style="{StaticResource MonoLabel}" TextColor="#E5484D" IsVisible="False" />
+                    <Button Style="{StaticResource PrimaryButton}" Text="Save action" Clicked="OnSaveActionClicked" />
+
+                    <Label Text="Position" Style="{StaticResource EyebrowLabel}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                        <Button Style="{StaticResource SecondaryButton}" Text="◀ Move earlier" Clicked="OnMoveEarlierClicked" />
+                        <Button Grid.Column="1" Style="{StaticResource SecondaryButton}" Text="Move later ▶" Clicked="OnMoveLaterClicked" />
+                    </Grid>
+                    <Button Style="{StaticResource SecondaryButton}" Text="Delete button" TextColor="#E5484D" Clicked="OnDeleteClicked" />
                     </VerticalStackLayout>
                 </VerticalStackLayout>
 

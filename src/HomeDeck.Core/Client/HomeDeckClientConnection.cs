@@ -394,7 +394,7 @@ public sealed class HomeDeckClientConnection : IHomeDeckClientConnection
 
     private static string RejectionMessage(string code) => code == ErrorCodes.PairingFailed
         ? "That pairing code is wrong or has expired. On the PC, click Pair phone and type the code shown."
-        : "This phone is not paired with the host. On the PC, click Pair phone and type the code shown.";
+        : "This device is not paired with the host. On the PC, click Pair phone and type the code shown.";
 
     private async Task ReceiveAsync(ClientWebSocket socket, CancellationToken cancellationToken)
     {

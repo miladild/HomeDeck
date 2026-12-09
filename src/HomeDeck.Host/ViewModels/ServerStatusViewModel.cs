@@ -135,6 +135,8 @@ public sealed class ServerStatusViewModel : INotifyPropertyChanged
     }
 
     public bool CanEditTiles => _activePage?.Id != MonitorSetupsPageFactory.PageId;
+    public bool ShowPageTools => Editing && CanEditTiles;
+    public bool ShowDeletePage => ShowPageTools && _activePage is { Id: not "home" };
     public string PageEyebrow => CanEditTiles ? "PAGE" : "LIVE VIEW";
     public string DensityLabel => _activePage is not { } page
         ? string.Empty
@@ -142,6 +144,7 @@ public sealed class ServerStatusViewModel : INotifyPropertyChanged
     public Profile ActiveProfile { get; } = new Profile("default", "Default Profile");
     public IReadOnlyList<Profile> Profiles { get; } = new[] { new Profile("default", "Default Profile") };
 
+    private string? _selectAfterRefresh;
     private DeckButton? _selectedButton;
     public DeckButton? SelectedButton
     {
@@ -153,7 +156,14 @@ public sealed class ServerStatusViewModel : INotifyPropertyChanged
     public bool Editing
     {
         get => _editing;
-        set { if (_editing != value) { _editing = value; Raise(); } }
+        set
+        {
+            if (_editing == value) return;
+            _editing = value;
+            Raise();
+            Raise(nameof(ShowPageTools));
+            Raise(nameof(ShowDeletePage));
+        }
     }
 
     public IList<ClientInfo> Clients => Array.Empty<ClientInfo>();
@@ -211,17 +221,20 @@ public sealed class ServerStatusViewModel : INotifyPropertyChanged
             Raise(nameof(Pages));
         }
 
-        var selectedId = _activePage?.Id == page.Id ? _selectedButton?.Id : null;
+        var selectedId = _selectAfterRefresh ?? (_activePage?.Id == page.Id ? _selectedButton?.Id : null);
         _activePage = Pages.FirstOrDefault(p => p.Id == page.Id) ?? page;
         Raise(nameof(ActivePage));
         Raise(nameof(Columns));
         Raise(nameof(CanEditTiles));
+        Raise(nameof(ShowPageTools));
+        Raise(nameof(ShowDeletePage));
         Raise(nameof(PageEyebrow));
         Raise(nameof(DensityLabel));
         // The first read of the pages file is what sets its load warning.
         RaiseStatus();
         DeckButtonSync.Apply(Buttons, page.Buttons.OrderBy(b => b.Row).ThenBy(b => b.Column).ToArray());
         SelectedButton = selectedId is null ? null : Buttons.FirstOrDefault(b => b.Id == selectedId);
+        if (SelectedButton?.Id == _selectAfterRefresh) _selectAfterRefresh = null;
     });
 
     public Task PressAsync(DeckButton button) => GuardAsync(async () =>
@@ -236,7 +249,7 @@ public sealed class ServerStatusViewModel : INotifyPropertyChanged
         Report(result.Success ? null : result.Message ?? "Could not open the page.");
     });
 
-    /// <summary>Persists the title, color, kind and actions that differ between the two snapshots.</summary>
+    /// <summary>Persists the title, icon, color, kind and actions that differ between the two snapshots.</summary>
     public Task SaveTileAsync(DeckButton original, DeckButton updated) => GuardAsync(async () =>
     {
         await _editLock.WaitAsync();
@@ -247,13 +260,15 @@ public sealed class ServerStatusViewModel : INotifyPropertyChanged
                 ?? pages.FirstOrDefault(p => p.Id == _activePage?.Id && p.Buttons.Any(b => b.Id == original.Id));
             if (page is null)
             {
-                Report("This tile is generated and cannot be edited.");
+                // On an ordinary page the tile was just deleted, so there is nothing left to save.
+                Report(CanEditTiles ? null : "This tile is generated and cannot be edited.");
                 return;
             }
 
             var buttons = page.Buttons.Select(b => b.Id != original.Id ? b : b with
             {
                 Title = updated.Title != original.Title ? updated.Title : b.Title,
+                Icon = updated.Icon != original.Icon ? updated.Icon : b.Icon,
                 Color = updated.Color != original.Color ? updated.Color : b.Color,
                 Kind = updated.Kind != original.Kind ? updated.Kind : b.Kind,
                 OnPress = ReferenceEquals(updated.OnPress, original.OnPress) ? b.OnPress : updated.OnPress,
@@ -268,90 +283,109 @@ public sealed class ServerStatusViewModel : INotifyPropertyChanged
         }
     });
 
-    public Task AssignActionAsync(IAction action)
+    public Task AddTileAsync() => EditShownPageAsync(page =>
     {
-        if (SelectedButton is not { } button) return Task.CompletedTask;
-        if (!CanEditTiles)
-        {
-            Report("This tile is generated and cannot be edited.");
-            return Task.CompletedTask;
-        }
-        if (action.Id is not ("homedeck.page.back" or "homedeck.display.setup.save"
-            or "homedeck.view.open.home" or "homedeck.view.open.monitorSetups"))
-        {
-            Report($"'{action.DisplayName}' needs parameters and is not editable yet.");
-            return Task.CompletedTask;
-        }
-        var invocation = new ActionInvocation(action.Id, new Dictionary<string, string?>());
-        return SaveTileAsync(button, button with { OnPress = new[] { invocation } });
-    }
-
-    public Task AddSubpageAsync(string pageName) => GuardAsync(async () =>
-    {
-        if (string.IsNullOrWhiteSpace(pageName)) return;
-        if (!CanEditTiles)
-        {
-            // The repository's active page is hidden behind the monitor view, so a new tile would land on a page nobody sees.
-            Report("Leave the monitor view to add a page.");
-            return;
-        }
-        var current = await _pages.GetActiveAsync(CancellationToken.None);
-        var newPageId = $"page-{Guid.NewGuid():N}";
-
-        var subPage = new DeckPage(
-            newPageId,
-            pageName.Trim(),
-            current.Columns,
-            current.Rows,
-            new[]
-            {
-                new DeckButton(
-                    Id: $"back-{Guid.NewGuid():N}",
-                    Column: 0,
-                    Row: 0,
-                    Title: "Back",
-                    Icon: "↩",
-                    Color: "#605E5C",
-                    CurrentStateId: null,
-                    States: Array.Empty<ButtonState>(),
-                    OnPress: new[]
-                    {
-                        new ActionInvocation("homedeck.page.back", new Dictionary<string, string?>())
-                    })
-            });
-        await _pages.SaveAsync(subPage, CancellationToken.None);
-
-        var (column, row) = FirstFreeSlot(current);
-        var openButton = new DeckButton(
-            Id: $"open-{newPageId}",
-            Column: column,
-            Row: row,
-            Title: pageName.Trim(),
-            Icon: "📄",
-            Color: "#0078D4",
-            CurrentStateId: null,
-            States: Array.Empty<ButtonState>(),
-            OnPress: new[]
-            {
-                new ActionInvocation("homedeck.page.open", new Dictionary<string, string?> { ["pageId"] = newPageId })
-            });
-        var updatedCurrent = current with
-        {
-            Rows = Math.Max(current.Rows, row + 1),
-            Buttons = current.Buttons.Append(openButton).ToArray(),
-        };
-        await _pages.SaveAsync(updatedCurrent, CancellationToken.None);
-        await _deck.NotifyChangedAsync(CancellationToken.None);
+        var tile = NewTile($"tile-{Guid.NewGuid():N}", "New button", "⭐", "#0078D4");
+        _selectAfterRefresh = tile.Id;
+        return DeckEditing.AddButton(page, tile);
     });
 
-    private static (int Column, int Row) FirstFreeSlot(DeckPage page)
+    public Task DeleteTileAsync(DeckButton button) =>
+        EditShownPageAsync(page => DeckEditing.RemoveButton(page, button.Id));
+
+    public Task MoveTileAsync(DeckButton button, int offset) =>
+        EditShownPageAsync(page => DeckEditing.MoveButton(page, button.Id, offset));
+
+    public Task RenamePageAsync(string name) => EditShownPageAsync(page =>
+        string.IsNullOrWhiteSpace(name) ? page : page with { Name = name.Trim() });
+
+    public Task DeletePageAsync(string pageId) => GuardAsync(async () =>
     {
-        var columns = Math.Max(1, page.Columns);
-        for (var index = 0; ; index++)
+        await _editLock.WaitAsync();
+        try
         {
-            var (column, row) = (index % columns, index / columns);
-            if (!page.Buttons.Any(b => b.Row == row && column >= b.Column && column < b.Column + Math.Max(1, b.Span)))
-                return (column, row);
+            await _pages.DeleteAsync(pageId, CancellationToken.None);
+            Report(null);
+            await _deck.NotifyChangedAsync(CancellationToken.None);
+        }
+        finally
+        {
+            _editLock.Release();
+        }
+    });
+
+    public Task AddSubpageAsync(string pageName)
+    {
+        if (string.IsNullOrWhiteSpace(pageName)) return Task.CompletedTask;
+        var name = pageName.Trim();
+        var newPageId = $"page-{Guid.NewGuid():N}";
+        var back = NewTile($"back-{Guid.NewGuid():N}", "Back", "↩", "#605E5C",
+            new ActionInvocation("homedeck.page.back", new Dictionary<string, string?>()));
+        var open = NewTile($"open-{newPageId}", name, "📄", "#0078D4",
+            new ActionInvocation("homedeck.page.open", new Dictionary<string, string?> { ["pageId"] = newPageId }));
+
+        return EditShownPageAsync(
+            current => DeckEditing.AddButton(current, open),
+            () => _pages.SaveAsync(
+                new DeckPage(newPageId, name, Columns, 4, new[] { back }), CancellationToken.None));
+    }
+
+    private static DeckButton NewTile(string id, string title, string icon, string color, params ActionInvocation[] actions) =>
+        new(id, 0, 0, title, icon, color, null, Array.Empty<ButtonState>(), actions);
+
+    /// <summary>
+    /// Changes the page on screen and tells the phones. <paramref name="first"/> runs before the page is saved.
+    /// </summary>
+    private Task EditShownPageAsync(Func<DeckPage, DeckPage> change, Func<Task>? first = null) => GuardAsync(async () =>
+    {
+        if (!CanEditTiles || _activePage is not { } shown)
+        {
+            // The monitor view is generated, so a change would land on a page nobody sees.
+            Report("Leave the monitor view to edit the deck.");
+            return;
+        }
+
+        await _editLock.WaitAsync();
+        try
+        {
+            if (await _pages.GetAsync(shown.Id, CancellationToken.None) is not { } page) return;
+            var changed = change(page);
+            if (ReferenceEquals(changed, page)) return;
+
+            if (first is not null) await first();
+            await _pages.SaveAsync(changed, CancellationToken.None);
+            Report(null);
+            await _deck.NotifyChangedAsync(CancellationToken.None);
+        }
+        finally
+        {
+            _editLock.Release();
+        }
+    });
+
+    /// <summary>The pages, monitors or setups a tile action can point at.</summary>
+    public IReadOnlyList<(string Value, string Label)> Choices(TileFieldKind kind)
+    {
+        switch (kind)
+        {
+            case TileFieldKind.Page:
+                return Pages.Select(p => (p.Id, p.Name)).ToArray();
+            case TileFieldKind.Setup:
+                return _setups.GetAll().Select(s => (s.Id, s.Name)).ToArray();
+            case TileFieldKind.Monitor:
+                try
+                {
+                    return _displays.ListMonitors()
+                        .Select(m => (m.DeviceName, $"{m.DeviceName.TrimStart('\\', '.')}  {m.FriendlyName}"))
+                        .ToArray();
+                }
+                catch (Exception ex)
+                {
+                    Report(ex.Message);
+                    return [];
+                }
+            default:
+                return [];
         }
     }
 

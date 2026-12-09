@@ -136,6 +136,34 @@ public sealed class FilePageRepository : IPageRepository, IPageNavigationStack
         return Task.CompletedTask;
     }
 
+    public Task DeleteAsync(string pageId, CancellationToken cancellationToken)
+    {
+        lock (_gate)
+        {
+            var current = LoadedDeck();
+            if (pageId == HomePageId || current.Pages.Count <= 1)
+            {
+                throw new InvalidOperationException("The home page cannot be deleted.");
+            }
+
+            if (!current.Pages.Any(p => p.Id == pageId))
+            {
+                throw new InvalidOperationException($"Page not found: {pageId}");
+            }
+
+            var next = Copy(current);
+            next.Pages = [.. next.Pages.Where(p => p.Id != pageId).Select(p => DeckEditing.RemoveLinksTo(p, pageId))];
+            if (next.ActivePageId == pageId)
+            {
+                next.ActivePageId = next.Pages.Any(p => p.Id == HomePageId) ? HomePageId : next.Pages[0].Id;
+            }
+
+            Commit(next);
+        }
+
+        return Task.CompletedTask;
+    }
+
     public Task OpenPageAsync(string pageId, CancellationToken cancellationToken)
     {
         lock (_gate)

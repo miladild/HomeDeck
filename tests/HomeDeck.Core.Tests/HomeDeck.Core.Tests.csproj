@@ -19,6 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\HomeDeck.Actions.BuiltIn\HomeDeck.Actions.BuiltIn.csproj" />
     <ProjectReference Include="..\..\src\HomeDeck.Core\HomeDeck.Core.csproj" />
     <ProjectReference Include="..\..\src\HomeDeck.Shared\HomeDeck.Shared.csproj" />
   </ItemGroup>

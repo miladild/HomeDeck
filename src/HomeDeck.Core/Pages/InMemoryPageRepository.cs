@@ -48,4 +48,18 @@ public sealed class InMemoryPageRepository : IPageRepository
         _pages[page.Id] = page;
         return Task.CompletedTask;
     }
+
+    public Task DeleteAsync(string pageId, CancellationToken cancellationToken)
+    {
+        if (pageId == "home" || _pages.Count <= 1)
+            throw new InvalidOperationException("The home page cannot be deleted.");
+        if (!_pages.TryRemove(pageId, out _))
+            throw new InvalidOperationException($"Page not found: {pageId}");
+
+        foreach (var (id, page) in _pages)
+            _pages[id] = DeckEditing.RemoveLinksTo(page, pageId);
+        if (_activePageId == pageId)
+            _activePageId = _pages.ContainsKey("home") ? "home" : _pages.Keys.First();
+        return Task.CompletedTask;
+    }
 }
