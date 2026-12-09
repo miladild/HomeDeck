@@ -5,27 +5,27 @@ namespace HomeDeck.Core.Tests;
 
 public sealed class MonitorSetupsPageFactoryTests
 {
-    [Theory]
-    [InlineData("DISPLAY1", "Desk left")]
-    [InlineData("DISPLAY3", "Old name")]
-    public void A_monitor_shows_an_alias_saved_under_any_of_its_names(string aliasedName, string alias)
-    {
-        var title = MonitorTitle(new Dictionary<string, string> { [aliasedName] = alias });
-
-        Assert.Equal($"1: {alias}", title);
-    }
-
     [Fact]
-    public void The_alias_under_the_listed_name_wins()
+    public void A_monitor_shows_the_alias_under_its_listed_name()
     {
-        var title = MonitorTitle(new Dictionary<string, string> { ["DISPLAY3"] = "Old name", ["DISPLAY1"] = "Desk left" });
+        var title = MonitorTitle(new Dictionary<string, string> { ["DISPLAY3"] = "TV", ["DISPLAY1"] = "Desk left" });
 
         Assert.Equal("1: Desk left", title);
     }
 
-    private static string MonitorTitle(Dictionary<string, string> aliases)
+    [Theory]
+    [InlineData(true, "1: Contoso Pro 27")]
+    [InlineData(false, "1: Contoso Pro 27 — off")]
+    public void A_monitor_does_not_take_an_alias_saved_under_another_name(bool attached, string expected)
     {
-        var monitor = new MonitorInfo("DISPLAY1", "Contoso Pro 27", true, false, 2560, 1440, 1, null)
+        var title = MonitorTitle(new Dictionary<string, string> { ["DISPLAY3"] = "TV" }, attached);
+
+        Assert.Equal(expected, title);
+    }
+
+    private static string MonitorTitle(Dictionary<string, string> aliases, bool attached = true)
+    {
+        var monitor = new MonitorInfo("DISPLAY1", "Contoso Pro 27", attached, false, 2560, 1440, 1, null)
         {
             OtherNames = ["DISPLAY3"],
         };

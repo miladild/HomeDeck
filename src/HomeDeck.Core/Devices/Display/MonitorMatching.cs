@@ -1,8 +1,9 @@
 namespace HomeDeck.Core.Devices.Display;
 
 /// <summary>
-/// Finds the listed monitor that a saved device name and monitor id stand for. One physical monitor can
-/// appear under several source names, so a name may be one of <see cref="MonitorInfo.OtherNames"/>.
+/// Finds the listed monitor that a saved device name and monitor id stand for. A name that is not listed
+/// may be one of <see cref="MonitorInfo.OtherNames"/>. Other monitors can be driven from that source too, so
+/// such a match is only a guess: it may turn a monitor on, but it must never turn one off.
 /// </summary>
 public static class MonitorMatching
 {
@@ -10,7 +11,9 @@ public static class MonitorMatching
     /// The monitor with <paramref name="monitorId"/>, otherwise the one called <paramref name="deviceName"/>.
     /// A name never stands in for an id that belongs to a different monitor model. Null when none fits.
     /// </summary>
-    public static MonitorInfo? Find(IReadOnlyList<MonitorInfo> monitors, string deviceName, string? monitorId)
+    /// <param name="turningOn">Whether the match is used to turn a monitor on, which allows other names.</param>
+    public static MonitorInfo? Find(
+        IReadOnlyList<MonitorInfo> monitors, string deviceName, string? monitorId, bool turningOn)
     {
         ArgumentNullException.ThrowIfNull(monitors);
 
@@ -20,13 +23,23 @@ public static class MonitorMatching
         }
 
         var named = monitors.FirstOrDefault(m => Same(m.DeviceName, deviceName))
-            ?? monitors.FirstOrDefault(m => m.OtherNames.Contains(deviceName, StringComparer.OrdinalIgnoreCase));
+            ?? (turningOn
+                ? monitors.FirstOrDefault(m => m.OtherNames.Contains(deviceName, StringComparer.OrdinalIgnoreCase))
+                : null);
 
         // An id that is not listed means the monitor is unplugged, or Windows gave it a new id (another
         // port, a driver change). The model tells those apart well enough.
         var otherModel = monitorId is not null && named?.MonitorId is { } listedId && !Same(Model(listedId), Model(monitorId));
         return otherModel ? null : named;
     }
+
+    /// <summary>
+    /// The monitor a toggle of <paramref name="deviceName"/> acts on. Another name only finds a monitor that
+    /// is off, because toggling one that is on would turn it off.
+    /// </summary>
+    public static MonitorInfo? FindForToggle(IReadOnlyList<MonitorInfo> monitors, string deviceName) =>
+        Find(monitors, deviceName, null, turningOn: false)
+        ?? (Find(monitors, deviceName, null, turningOn: true) is { IsAttached: false } off ? off : null);
 
     /// <summary>
     /// What a setup asks of each listed monitor it mentions, in the order the setup first mentions them.
@@ -43,7 +56,7 @@ public static class MonitorMatching
         var matches = new List<(MonitorSetupEntry Entry, MonitorInfo Monitor)>();
         foreach (var entry in entries)
         {
-            if (Find(monitors, entry.DeviceName, entry.MonitorId) is { } monitor)
+            if (Find(monitors, entry.DeviceName, entry.MonitorId, turningOn: entry.IsEnabled) is { } monitor)
             {
                 matches.Add((entry, monitor));
             }

@@ -36,7 +36,7 @@
                            CharacterSpacing="8"
                            HorizontalOptions="Center"
                            TextColor="{StaticResource TextPrimary}" />
-                    <Label Text="Valid for 2 minutes, one phone"
+                    <Label x:Name="ValidityLabel" Text="Valid for 2 minutes, one phone"
                            FontSize="12"
                            HorizontalOptions="Center"
                            TextColor="{StaticResource TextDim}" />

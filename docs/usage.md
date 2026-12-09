@@ -4,6 +4,8 @@
 
 Tapping a tile on the phone or clicking it in the PC window does the same thing: the action runs on the PC, and every screen updates to the resulting page.
 
+On the phone, the Android Back button does what a Back tile does when you are on a sub-page, and goes back a page. On the home page, or on a page with no Back tile, it works as it always does.
+
 ![The HomeDeck window on a PC next to the same deck on a phone](images/hero.png)
 
 The screenshots show the example deck from [`examples/pages.json`](examples/pages.json). A new install starts with a smaller default deck (a Home page with Pages, Settings, Monitor setups, Lock PC and Show desktop tiles), so your first view will look different.
@@ -68,13 +70,13 @@ A launch tile runs whatever you put in `path` with your own user rights, from an
 
 ![The monitor setups page on the PC and on the phone](images/monitor-setups.png)
 
-The **Monitor setups** tile lists your monitors and saved setups. A star marks the primary monitor.
+The **Monitor setups** tile lists your monitors and saved setups. A star marks the primary monitor. Each monitor is listed once, even when Windows reports it under two names.
 
 - Tap a monitor to turn it on or off.
 - Turn on the monitors you want, then tap **Save current setup**.
 - Tap a saved setup to apply it.
 
-A saved setup records only which monitors are on or off. It does not store monitor positions, resolution or layout, so applying one does not rearrange your screens.
+A saved setup records only which monitors are on or off, plus each monitor's id where Windows gives one, so the setup can still find that monitor if its name changes. It does not store monitor positions, resolution or layout, so applying one does not rearrange your screens.
 
 **⇲ Setups** in the PC app opens a panel where you can also rename and delete saved setups. Its **Save Current** button saves the current monitor state the same way as the phone's **Save current setup**, but it needs a name: type one in the box first, because with the box empty the button does nothing. (The phone saves with a default name when none is given.)
 

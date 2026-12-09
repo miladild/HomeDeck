@@ -22,7 +22,8 @@ public sealed record MonitorInfo(
     public string? MonitorId { get; init; }
 
     /// <summary>
-    /// Source names that also stand for this monitor and are not listed. Saved setups and aliases may use them.
+    /// Unlisted source names that could drive this monitor. A saved tile or setup that uses one may have meant
+    /// another monitor, so it may turn this monitor on but never off. See <see cref="MonitorMatching"/>.
     /// </summary>
     public IReadOnlyList<string> OtherNames { get; init; } = [];
 }

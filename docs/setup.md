@@ -62,14 +62,14 @@ It is signed with a local development key, which is enough for installing it you
 ## 5. Pair the phone
 
 1. On the PC, click **Pair phone**. A 6-digit code and one or more addresses appear.
-2. On the phone, enter the address, for example `ws://192.168.1.20:8910/` (use your port if you changed it), and tap **Connect**.
+2. On the phone, enter the address the PC shows, for example `192.168.1.20:8910`, and tap **Connect**. The `ws://` part is optional. If you leave out the port, 8910 is used, so type your port if you changed it.
 3. The phone says it is not paired and shows a **Pairing code** field. Enter the code and tap **Connect** again.
 
 ![The pairing window on the PC and the code field on the phone](images/pairing.png)
 
 The code works for one phone and expires after two minutes. After five wrong codes the pairing window closes; click **New code**.
 
-From then on the phone connects by itself when you open the app.
+From then on the phone connects by itself when you open the app. If the PC app is not running, the phone keeps retrying in the background and connects once it starts. Tap **Disconnect** on the phone to stop this; it stays stopped the next time you open the app, until you tap **Connect** again.
 
 To remove a phone, click **Pair phone** and choose **Remove** next to its name. It is disconnected immediately.
 
@@ -103,6 +103,8 @@ Everything is in `%LOCALAPPDATA%\HomeDeck`:
 | `monitor-setups.json` | Saved monitor setups and monitor names |
 | `paired-devices.json` | Paired phones and their secrets. Do not share it |
 
+A `pages.json` that is missing some values, or has properties HomeDeck does not use, still loads. Before HomeDeck first saves over such a file, it copies the original to `pages.original.bak.json` (or `pages.v1.bak.json` for the oldest format). Copies are never overwritten.
+
 ## Settings
 
 Both settings are environment variables. Set them in the shell before you start the PC app. Nothing needs to be set for the defaults.
@@ -120,13 +122,14 @@ $env:HOMEDECK_DATA_DIR = "$env:TEMP\homedeck-test"
 dotnet run --project src/HomeDeck.Host/HomeDeck.Host.csproj -c Release
 ```
 
-If the contents of a file are not valid, HomeDeck keeps a copy named `<file>.corrupt-<time>` and starts with defaults.
+If the contents of a file cannot be used, HomeDeck keeps a copy named `<file>.corrupt-<time>` and starts with defaults. The PC app's status line then names the kept copy.
 
 ## Troubleshooting
 
 | Symptom | What to check |
 |---|---|
 | The phone cannot connect | PC app is running; both are on the same network; the network is set to *Private* in Windows; the firewall rule exists |
+| The phone keeps showing "Retrying" | The PC app is not running, or the PC has a new address. Start HomeDeck on the PC, or tap **Disconnect**, enter the current address and tap **Connect** |
 | Several addresses are listed | Use the one in the same range as the phone's Wi-Fi address |
 | "This phone is not paired" | Click **Pair phone** on the PC and enter the new code. This also happens after the app is uninstalled or its data is cleared |
 | "The host did not send a pairing challenge" | The PC app is older than the phone app. Update and restart it |

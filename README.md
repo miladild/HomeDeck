@@ -123,4 +123,4 @@ The PC app contains a small WebSocket server (port 8910 by default). The phone d
 
 ## License
 
-[MIT](LICENSE). The bundled fonts, the diagram viewer and some template images have their own terms, listed in the [third-party notices](THIRD_PARTY_NOTICES.md).
+[MIT](LICENSE). The bundled fonts and the diagram viewer have their own terms, listed in the [third-party notices](THIRD_PARTY_NOTICES.md).

@@ -52,38 +52,13 @@ public sealed class DisplayController : IDisplayController
         string? MonitorId,
         IReadOnlyList<string> OtherNames);
 
-    /// <summary>
-    /// <see cref="Sources"/> has one source name per physical monitor. <see cref="HiddenNames"/> maps the
-    /// other names of those monitors to the listed one.
-    /// </summary>
-    private sealed record CcdLayout(
-        Dictionary<string, CcdSourceInfo> Sources,
-        Dictionary<string, string> HiddenNames);
-
-    public IReadOnlyList<MonitorInfo> ListMonitors() => ListMonitors(TryGetCcdLayout());
-
-    /// <summary>
-    /// Lists monitors for a change to <paramref name="deviceName"/>. A saved tile or setup may use a name
-    /// that is no longer listed, so such a name is replaced with the one its monitor is listed under.
-    /// </summary>
-    private IReadOnlyList<MonitorInfo> ListMonitorsFor(ref string deviceName)
-    {
-        var layout = TryGetCcdLayout();
-        if (layout is not null && layout.HiddenNames.TryGetValue(deviceName, out var listedName))
-        {
-            deviceName = listedName;
-        }
-
-        return ListMonitors(layout);
-    }
-
-    private IReadOnlyList<MonitorInfo> ListMonitors(CcdLayout? layout)
+    public IReadOnlyList<MonitorInfo> ListMonitors()
     {
         // "Real" = the OS has a CCD path for it. Phantoms (unconnected GPU outputs Windows still
         // remembers in the registry) don't get a path and would otherwise pollute the deck.
         // Critically, this also keeps a monitor in the list immediately after CCD-detach so it
         // stays toggleable; a width/registry-mode based filter loses the row right after disable.
-        var ccdInfo = layout?.Sources;
+        var ccdInfo = TryGetCcdSources();
 
         var results = new List<MonitorInfo>();
         var device = NewDisplayDevice();
@@ -180,7 +155,7 @@ public sealed class DisplayController : IDisplayController
     /// the path array ("1, 2, 3, …"). Returns <c>null</c> if the CCD query fails so the caller can
     /// fall back.
     /// </summary>
-    private CcdLayout? TryGetCcdLayout()
+    private Dictionary<string, CcdSourceInfo>? TryGetCcdSources()
     {
         try
         {
@@ -208,18 +183,13 @@ public sealed class DisplayController : IDisplayController
             }
 
             var sources = new Dictionary<string, CcdSourceInfo>(StringComparer.OrdinalIgnoreCase);
-            var hiddenNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var monitor in MonitorPathGrouping.Group(candidates, CanAttemptAttach, ReadSourcePreferences()))
             {
                 var (friendly, connector, devicePath) = TryGetTargetDetails(adapters[monitor.Target], monitor.Target.TargetId);
                 sources[monitor.DeviceName] = new CcdSourceInfo(
                     monitor.WindowsIndex, friendly, connector, devicePath, monitor.HiddenNames);
-                foreach (var hidden in monitor.HiddenNames)
-                {
-                    hiddenNames[hidden] = monitor.DeviceName;
-                }
             }
-            return sources.Count > 0 ? new CcdLayout(sources, hiddenNames) : null;
+            return sources.Count > 0 ? sources : null;
         }
         catch
         {
@@ -300,7 +270,8 @@ public sealed class DisplayController : IDisplayController
 
     private void DisableMonitorCore(string deviceName)
     {
-        var monitors = ListMonitorsFor(ref deviceName);
+        // The listed name only. Another name may have meant a different monitor.
+        var monitors = ListMonitors();
         var target = monitors.FirstOrDefault(m => string.Equals(m.DeviceName, deviceName, StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidOperationException($"Monitor not found: {deviceName}");
 
@@ -340,14 +311,14 @@ public sealed class DisplayController : IDisplayController
 
     private void EnableMonitorCore(string deviceName)
     {
-        var monitors = ListMonitorsFor(ref deviceName);
-        var target = monitors.FirstOrDefault(m => string.Equals(m.DeviceName, deviceName, StringComparison.OrdinalIgnoreCase));
+        var target = MonitorMatching.Find(ListMonitors(), deviceName, monitorId: null, turningOn: true);
         if (target?.IsAttached == true)
         {
             _logger.LogInformation("Monitor {DeviceName} is already enabled; nothing to do", deviceName);
             return;
         }
 
+        deviceName = target?.DeviceName ?? deviceName;
         _logger.LogInformation("Enabling monitor {DeviceName}", deviceName);
 
         _lastKnownModes.TryGetValue(deviceName, out var cachedMode);
@@ -365,16 +336,15 @@ public sealed class DisplayController : IDisplayController
     {
         lock (_topologyLock)
         {
-            var monitors = ListMonitorsFor(ref deviceName);
-            var target = monitors.FirstOrDefault(m => string.Equals(m.DeviceName, deviceName, StringComparison.OrdinalIgnoreCase))
+            var target = MonitorMatching.FindForToggle(ListMonitors(), deviceName)
                 ?? throw new InvalidOperationException($"Monitor not found: {deviceName}");
 
             if (target.IsAttached)
             {
-                DisableMonitor(deviceName);
+                DisableMonitor(target.DeviceName);
                 return false;
             }
-            EnableMonitor(deviceName);
+            EnableMonitor(target.DeviceName);
             return true;
         }
     }

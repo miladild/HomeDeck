@@ -50,5 +50,5 @@ State is plain JSON files, written to a temporary file and then moved into place
 ## Design choices
 
 - **One server inside the PC app.** Simple to run. It also means memory use is that of a MAUI desktop app, about 200 MB.
-- **Whole pages on the wire.** Pages are small, and the phone updates only the tiles that changed.
+- **Trimmed pages on the wire.** Pages are small. `PhonePage` copies only what a phone draws or navigates by, so PC-only action parameters such as launch paths never leave the PC. The phone updates only the tiles that changed.
 - **Monitor safety in the platform layer**, so no caller can bypass it.

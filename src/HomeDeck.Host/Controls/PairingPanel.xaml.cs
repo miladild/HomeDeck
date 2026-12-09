@@ -128,7 +128,9 @@ public partial class PairingPanel : ContentView
         CodeSection.IsVisible = !serverDown;
         AddressSection.IsVisible = !serverDown;
         NewCodeButton.IsEnabled = !serverDown;
-        CodeLabel.Text = open && _code is not null ? _code : EmptyCode;
+        var codeOpen = open && _code is not null && !serverDown;
+        CodeLabel.Text = codeOpen ? _code : EmptyCode;
+        ValidityLabel.IsVisible = codeOpen;
         StatusLabel.Text = _status;
         AddressesLabel.Text = _vm.LocalAddresses.Count > 0
             ? string.Join("\n", _vm.LocalAddresses)

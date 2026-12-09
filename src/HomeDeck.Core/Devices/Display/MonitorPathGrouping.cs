@@ -12,8 +12,8 @@ public readonly record struct DisplayTargetId(long AdapterId, uint TargetId);
 public readonly record struct DisplayPath(DisplayTargetId Target, string SourceName, bool IsActive);
 
 /// <summary>
-/// A monitor with the one source name it is listed under. <see cref="HiddenNames"/> are other source names
-/// that stand for the same monitor and are not listed.
+/// A monitor with the one source name it is listed under. <see cref="HiddenNames"/> are unlisted source names
+/// that could drive it, see <see cref="MonitorInfo.OtherNames"/>.
 /// </summary>
 public sealed record PhysicalMonitor(
     DisplayTargetId Target,
@@ -93,7 +93,8 @@ public static class MonitorPathGrouping
             }
         }
 
-        // A source name that is not kept stands for the first monitor Windows lists it with.
+        // A source name that is not kept goes to the first monitor Windows lists it with. That is a guess, so
+        // MonitorMatching only lets such a name turn a monitor on.
         var hidden = paths
             .DistinctBy(p => p.SourceName, StringComparer.OrdinalIgnoreCase)
             .Where(p => !usedSources.Contains(p.SourceName) && kept.ContainsKey(p.Target) && CanAttach(p.SourceName))

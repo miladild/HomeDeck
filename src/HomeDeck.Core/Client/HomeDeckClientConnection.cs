@@ -110,7 +110,8 @@ public sealed class HomeDeckClientConnection : IHomeDeckClientConnection
                 return;
             }
             session.Suspended = true;
-            session.Wake = NewSignal();
+            // The loop may be waiting on the current signal, so it is replaced only once Resume has completed it.
+            EnsureOpenSignal(session);
             socket = session.Socket;
         }
 
@@ -224,6 +225,11 @@ public sealed class HomeDeckClientConnection : IHomeDeckClientConnection
                 {
                     session.Wake = NewSignal();
                     session.Attempt = attempt = CancellationTokenSource.CreateLinkedTokenSource(stop);
+                }
+                else
+                {
+                    // A completed signal here would make the wait below return at once, again and again.
+                    EnsureOpenSignal(session);
                 }
                 wake = session.Wake.Task;
             }
@@ -531,6 +537,15 @@ public sealed class HomeDeckClientConnection : IHomeDeckClientConnection
     }
 
     private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    // Caller holds _sync. A signal that is still open is shared with the loop, so it must stay as it is.
+    private static void EnsureOpenSignal(Session session)
+    {
+        if (session.Wake.Task.IsCompleted)
+        {
+            session.Wake = NewSignal();
+        }
+    }
 
     private sealed class Session(Uri url, string clientName, string? pairingCode)
     {

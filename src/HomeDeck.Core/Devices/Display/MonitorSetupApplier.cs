@@ -21,7 +21,7 @@ public static class MonitorSetupApplier
 
         foreach (var (monitor, _) in wanted.Where(w => w.IsEnabled))
         {
-            if (Current(displays, monitor) is { IsAttached: false } off)
+            if (Current(displays, monitor, turningOn: true) is { IsAttached: false } off)
             {
                 TryRun(() => displays.EnableMonitor(off.DeviceName), off.DeviceName, "turned on", refusals);
             }
@@ -29,7 +29,7 @@ public static class MonitorSetupApplier
 
         foreach (var (monitor, _) in wanted.Where(w => !w.IsEnabled))
         {
-            if (Current(displays, monitor) is { IsAttached: true } on)
+            if (Current(displays, monitor, turningOn: false) is { IsAttached: true } on)
             {
                 TryRun(() => displays.DisableMonitor(on.DeviceName), on.DeviceName, "turned off", refusals);
             }
@@ -45,8 +45,8 @@ public static class MonitorSetupApplier
     /// The monitor as it is listed now. Each change can move a monitor that is off to another source name,
     /// so the list is read again before the next one.
     /// </summary>
-    private static MonitorInfo? Current(IDisplayController displays, MonitorInfo monitor) =>
-        MonitorMatching.Find(displays.ListMonitors(), monitor.DeviceName, monitor.MonitorId);
+    private static MonitorInfo? Current(IDisplayController displays, MonitorInfo monitor, bool turningOn) =>
+        MonitorMatching.Find(displays.ListMonitors(), monitor.DeviceName, monitor.MonitorId, turningOn);
 
     private static void TryRun(Action change, string deviceName, string outcome, List<string> refusals)
     {

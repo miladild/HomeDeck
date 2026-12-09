@@ -215,7 +215,8 @@ public sealed class DeckViewModel : INotifyPropertyChanged
             ClearDeck();
 
             // A host paired before is worth waiting for. Not while a code is wanted: only the user can supply it.
-            if (!NeedsPairing && IsRememberedHost(uri))
+            // Edits made during the attempt were ignored, so retry only the address still in the field.
+            if (!NeedsPairing && IsRememberedHost(uri) && IsFieldAddress(uri))
             {
                 Preferences.Default.Set(AutoConnectKey, true);
                 _connectError = Retrying(_connectError);
@@ -326,6 +327,8 @@ public sealed class DeckViewModel : INotifyPropertyChanged
         Preferences.Default.ContainsKey(UrlKey)
         && HostUrl.TryNormalize(Preferences.Default.Get(UrlKey, string.Empty), out var saved)
         && saved == url;
+
+    private bool IsFieldAddress(Uri url) => HostUrl.TryNormalize(ServerUrl, out var typed) && typed == url;
 
     private static string Retrying(string message) => $"{message}\nRetrying…";
 

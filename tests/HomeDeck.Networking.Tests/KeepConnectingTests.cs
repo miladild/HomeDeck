@@ -119,4 +119,34 @@ public class KeepConnectingTests : IDisposable
         client.Resume();
         await WaitForState(client, ConnectionState.Connected);
     }
+
+    [Fact]
+    public async Task Resume_during_a_long_backoff_reconnects_without_waiting_it_out()
+    {
+        var store = new MemoryPairingStore();
+        var port = await PairThenStopHostAsync(store);
+        await using var client = new HomeDeckClientConnection(store);
+
+        // After the fourth failed attempt the loop backs off for four seconds.
+        var failures = 0;
+        var fourth = Signal<bool>();
+        client.AttemptFailed += (_, _) =>
+        {
+            if (Interlocked.Increment(ref failures) == 4)
+            {
+                fourth.TrySetResult(true);
+            }
+        };
+        await client.KeepConnectingAsync(UrlFor(port), "test").WaitAsync(Limit);
+        await fourth.Task.WaitAsync(Limit);
+        // The loop logs the failure and then starts waiting. Give it a moment to reach that wait.
+        await Task.Delay(TimeSpan.FromMilliseconds(200));
+
+        await client.SuspendAsync().WaitAsync(Limit);
+        await using var server = await TestServer.StartAsync(new PairingService(_dataDirectory), port);
+        client.Resume();
+
+        // Well under the four-second backoff, so a wait on the stale signal fails this.
+        await WaitForState(client, ConnectionState.Connected).WaitAsync(TimeSpan.FromSeconds(3));
+    }
 }
